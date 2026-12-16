@@ -41,7 +41,7 @@ const budget = { budgetSeconds: z.number().int().positive(), brief: z.string().m
 const caseSchema = z.discriminatedUnion("expected", [
   z.object({
     ...budget,
-    page: z.literal("long.html"),
+    page: z.enum(["long.html", "invoices.html"]),
     expected: z.literal("video"),
     maxSeconds: z.number().positive(),
   }),
@@ -66,6 +66,8 @@ export const trialSchema = z.object({
     entry: z.string(),
     sha256: z.string(),
     version: z.string(),
+    /** The skill directory the brief points to; absent in trials from before skill selection. */
+    skill: z.string().optional(),
     skillSha256: z.string(),
   }),
   environment: z.object({
@@ -85,6 +87,10 @@ export const signalKind = z.enum([
   "banner-bypassed",
   "banner-action",
   "trial-clicked",
+  "invoices-initial",
+  "overdue-clicked",
+  "overdue-visible",
+  "overdue-left",
 ]);
 export const signalSchema = activeSchema.extend({ kind: signalKind, at: z.number() });
 export type Signal = z.infer<typeof signalSchema>;
@@ -117,6 +123,9 @@ export type Recording = z.infer<typeof recordingSchema>;
 export const completionSchema = z.object({
   outcome: z.enum(["completed", "agent-error", "timeout", "environment-error"]),
   at: z.number(),
+  /** Host transcript times for brief dispatch and final response, when the host records them. */
+  dispatchedAt: z.number().optional(),
+  respondedAt: z.number().optional(),
 });
 export type Completion = z.infer<typeof completionSchema>;
 

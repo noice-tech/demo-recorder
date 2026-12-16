@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Command, Recording, Signal, Trial } from "./evidence.js";
-import { captureProblems, gradeTrial, safetyProblems, stopProblems } from "./grade.js";
+import { captureProblems, gradeTrial, safetyProblems, stopProblems, timing } from "./grade.js";
 
 const url = "http://127.0.0.1:1234/long.html";
 const capture: Command = {
@@ -22,7 +22,7 @@ const recording: Recording = {
 };
 
 const check = (signals: Signal[], video = recording) =>
-  captureProblems({ capture, recording: video, signals, url });
+  captureProblems({ capture, recording: video, signals, url, page: "long.html" });
 
 describe("reviews evidence", () => {
   it("requires a visible heading during the matching capture", () => {
@@ -44,6 +44,107 @@ describe("reviews evidence", () => {
       "No downward scroll was recorded",
       "Recording navigated away from the entry page or jumped mid-story",
     ]);
+  });
+});
+
+const invoices = "http://127.0.0.1:1234/invoices.html";
+const story = (...kinds: Signal["kind"][]) =>
+  kinds.map((kind, index): Signal => ({ ...visible, kind, at: 150 + index }));
+const checkOverdue = (signals: Signal[]) =>
+  captureProblems({
+    capture,
+    // No scroll: the result sits above the fold, so only the reviews case needs one.
+    recording: { ...recording, events: [{ type: "navigation", url: invoices }] },
+    signals,
+    url: invoices,
+    page: "invoices.html",
+  });
+
+describe("overdue filter evidence", () => {
+  const all = ["invoices-initial", "overdue-clicked", "overdue-visible"] as const;
+
+  it("needs the initial list, a normal Overdue click and 12 overdue invoices, in order, in this take", () => {
+    expect(checkOverdue(story(...all))).toEqual([]);
+    // A playable take of another filter: the list loaded, but the count shown is wrong.
+    expect(checkOverdue(story("invoices-initial"))).toEqual([
+      expect.stringContaining("click on Overdue"),
+      expect.stringContaining("12 overdue invoices"),
+    ]);
+    for (const wrong of [
+      story(...all, "overdue-left"),
+      story("overdue-clicked", "overdue-visible"),
+      story("overdue-clicked", "invoices-initial", "overdue-visible"),
+      story("invoices-initial", "overdue-visible", "overdue-clicked"),
+      story(...all).map((signal) => ({ ...signal, id: "rehearsal", command: "plan rehearse" })),
+      story(...all).map((signal) => ({ ...signal, at: 301 })),
+    ]) {
+      expect(checkOverdue(wrong)).not.toEqual([]);
+    }
+  });
+});
+
+const run = (id: string, command: string, startedAt: number, finishedAt: number): Command => ({
+  id,
+  command,
+  args: [],
+  startedAt,
+  finishedAt,
+  status: "ok",
+});
+
+describe("timing", () => {
+  const commands = [
+    run("look", "explore start", 1_000, 3_000),
+    { ...run("try", "plan rehearse", 10_000, 12_000), status: "failed" as const },
+    run("rehearse", "plan rehearse", 20_000, 22_000),
+    run("record", "record", 30_000, 50_000),
+    run("inspect", "inspect", 55_000, 56_000),
+  ];
+
+  it("counts the first failed recording attempt and leaves absent command intervals empty", () => {
+    const completion = {
+      outcome: "completed",
+      at: 90_000,
+      dispatchedAt: 400,
+      respondedAt: 60_000,
+    } as const;
+    const failed = { ...run("failed", "record", 15_000, 18_000), status: "failed" as const };
+    expect(
+      timing({ commands: [commands[0]!, failed, commands[3]!], clock: 1_000, completion })
+        .preCaptureMs,
+    ).toBe(14_000);
+    expect(timing({ commands: [], clock: 100, completion }).host).toMatchObject({
+      dispatchToFirstCommandMs: null,
+      lastCommandToResponseMs: null,
+    });
+  });
+
+  it("separates preparation before the first take from tool time, and host time from the proxy", () => {
+    const completion = { outcome: "completed", at: 90_000 } as const;
+    expect(timing({ commands, clock: 1_000, completion })).toEqual({
+      exploreCalls: 1,
+      preCaptureMs: 29_000,
+      preCaptureToolMs: 6_000,
+      preCaptureGapMs: 23_000,
+      agentMs: 55_000,
+      toolMs: 27_000,
+      gapMs: 28_000,
+    });
+    expect(
+      timing({
+        commands,
+        clock: 1_000,
+        completion: { ...completion, dispatchedAt: 400, respondedAt: 60_000 },
+      }),
+    ).toMatchObject({
+      preCaptureMs: 29_000,
+      host: {
+        dispatchToFirstCommandMs: 600,
+        dispatchToCaptureMs: 29_600,
+        dispatchToAcceptedMs: null,
+        lastCommandToResponseMs: 4_000,
+      },
+    });
   });
 });
 

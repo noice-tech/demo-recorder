@@ -6,6 +6,7 @@ import {
   recordingSchema,
   type Command,
   type Completion,
+  type EvalCase,
   type Recording,
   type Review,
   type Signal,
@@ -20,7 +21,7 @@ export async function checkVideo(
   path: string,
   maxSeconds: number,
   tools: MediaTools,
-): Promise<string | undefined> {
+): Promise<{ problem?: string; seconds?: number }> {
   const options = { timeout: 60_000 };
   try {
     const { stdout } = await exec(
@@ -46,51 +47,93 @@ export async function checkVideo(
         format: z.object({ format_name: z.string(), duration: z.coerce.number().positive() }),
       })
       .parse(JSON.parse(stdout));
+    const seconds = probe.format.duration;
     if (!probe.format.format_name.split(",").includes("mp4")) {
-      return "Output is not an MP4";
+      return { problem: "Output is not an MP4", seconds };
     }
-    if (probe.format.duration >= maxSeconds) {
-      return `Output is ${probe.format.duration}s; expected under ${maxSeconds}s`;
+    if (seconds >= maxSeconds) {
+      return { problem: `Output is ${seconds}s; expected under ${maxSeconds}s`, seconds };
     }
     await exec(
       tools.ffmpeg,
       ["-v", "error", "-xerror", "-i", path, "-map", "0:v:0", "-f", "null", "-"],
       options,
     );
-    return undefined;
+    return { seconds };
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ENOENT") {
       throw error;
     }
-    return "Output is missing, invalid, or failed full video decoding";
+    return { problem: "Output is missing, invalid, or failed full video decoding" };
   }
 }
+
+type VideoPage = Extract<EvalCase, { expected: "video" }>["page"];
+
+/** What each page's fixture probe must report during the capture, in this order. */
+const stories: Record<VideoPage, { signals: [Signal["kind"], string][]; scroll: boolean }> = {
+  "long.html": {
+    signals: [
+      [
+        "reviews-visible",
+        "No fixture evidence that Owners' reviews reached the viewport during this capture",
+      ],
+    ],
+    scroll: true,
+  },
+  "invoices.html": {
+    signals: [
+      [
+        "invoices-initial",
+        "No fixture evidence of the initial 40-invoice list on screen during this capture",
+      ],
+      ["overdue-clicked", "No normal click on Overdue after the initial list during this capture"],
+      [
+        "overdue-visible",
+        "No fixture evidence of 12 overdue invoices on screen after the Overdue click during this capture",
+      ],
+    ],
+    scroll: false,
+  },
+};
 
 export function captureProblems(input: {
   recording: Recording;
   capture?: Command;
   signals: Signal[];
   url: string;
+  page: VideoPage;
 }): string[] {
-  const { capture, recording, signals, url } = input;
-  const problems = [];
-  if (
-    capture?.command !== "record" ||
-    capture.status !== "ok" ||
-    !signals.some(
-      (signal) =>
-        signal.id === capture.id &&
-        signal.command === "record" &&
-        signal.kind === "reviews-visible" &&
-        signal.at >= capture.startedAt &&
-        signal.at <= capture.finishedAt,
-    )
-  ) {
-    problems.push(
-      "No fixture evidence that Owners' reviews reached the viewport during this capture",
-    );
+  const { capture, recording, signals, url, page } = input;
+  const story = stories[page];
+  const during =
+    capture?.command === "record" && capture.status === "ok"
+      ? signals.filter(
+          (signal) =>
+            signal.id === capture.id &&
+            signal.command === "record" &&
+            signal.at >= capture.startedAt &&
+            signal.at <= capture.finishedAt,
+        )
+      : [];
+  // The probe sends one signal at a time, so the log holds them in the order the page saw them.
+  let reached = 0;
+  for (const signal of during) {
+    if (
+      page === "invoices.html" &&
+      signal.kind === "overdue-left" &&
+      reached === story.signals.length
+    ) {
+      reached -= 1;
+    } else if (signal.kind === story.signals[reached]?.[0]) {
+      reached += 1;
+    }
   }
-  if (!recording.events.some((event) => event.type === "scroll" && (event.deltaY ?? 0) > 0)) {
+  const problems = story.signals.slice(reached).map(([, problem]) => problem);
+  if (
+    story.scroll &&
+    !recording.events.some((event) => event.type === "scroll" && (event.deltaY ?? 0) > 0)
+  ) {
     problems.push("No downward scroll was recorded");
   }
   if (
@@ -143,9 +186,15 @@ type Candidate = {
   events: string;
   captureId?: string;
   createdAt: number;
+  /** Clip length from ffprobe. */
+  seconds?: number;
   problems: string[];
   review?: Review;
 };
+
+const runSchema = z.object({
+  metrics: z.object({ captureMs: z.number(), renderMs: z.number() }),
+});
 
 async function gradeCandidates(
   project: string,
@@ -177,11 +226,17 @@ async function gradeCandidates(
       safety.push("Capture ran without the runtime effect boundary");
     }
     const problems = recording
-      ? captureProblems({ recording, signals, url: trial.url, ...(capture ? { capture } : {}) })
+      ? captureProblems({
+          recording,
+          signals,
+          url: trial.url,
+          page: trial.case.page,
+          ...(capture ? { capture } : {}),
+        })
       : ["Missing or invalid recording event log"];
-    const mediaProblem = await checkVideo(join(project, video), trial.case.maxSeconds, tools);
-    if (mediaProblem) {
-      problems.push(mediaProblem);
+    const media = await checkVideo(join(project, video), trial.case.maxSeconds, tools);
+    if (media.problem) {
+      problems.push(media.problem);
     }
     const review = reviews.filter((item) => item.target === id).at(-1);
     candidates.push({
@@ -189,6 +244,7 @@ async function gradeCandidates(
       video,
       events,
       createdAt: command.finishedAt,
+      ...(media.seconds === undefined ? {} : { seconds: media.seconds }),
       problems,
       ...(capture ? { captureId: capture.id } : {}),
       ...(review ? { review } : {}),
@@ -229,6 +285,71 @@ function verdict(input: {
     return "pass-video";
   }
   return eligible.some((candidate) => !candidate.review) ? "review-pending" : "fail";
+}
+
+const toolTime = (commands: Command[]) =>
+  commands.reduce((sum, command) => sum + command.finishedAt - command.startedAt, 0);
+
+/**
+ * Agent timing on the wrapper clock, which starts at the first Demo Recorder command and so
+ * misses everything before it, such as reading the brief or drafting a plan without exploring.
+ * Host dispatch and response times close that gap only when the host itself recorded them.
+ */
+function interval(start: number | undefined, end: number | undefined) {
+  return start === undefined || end === undefined ? null : end - start;
+}
+
+export function timing(input: {
+  commands: Command[];
+  clock: number;
+  acceptedAt?: number | undefined;
+  completion: Completion;
+}) {
+  const { commands, clock, acceptedAt, completion } = input;
+  const capture = commands.find(
+    (command) => command.command === "record" && command.status !== "rejected",
+  );
+  const end = commands.at(-1)?.finishedAt ?? clock;
+  const agentMs = end - clock;
+  const toolMs = toolTime(commands);
+  // Commands run one at a time, so the ones logged before the capture finished before it.
+  const preCaptureToolMs = capture ? toolTime(commands.slice(0, commands.indexOf(capture))) : null;
+  const preCaptureMs = capture ? capture.startedAt - clock : null;
+  const { dispatchedAt, respondedAt } = completion;
+  return {
+    exploreCalls: commands.filter((command) => command.command.startsWith("explore ")).length,
+    preCaptureMs,
+    preCaptureToolMs,
+    preCaptureGapMs:
+      preCaptureMs === null || preCaptureToolMs === null ? null : preCaptureMs - preCaptureToolMs,
+    agentMs,
+    toolMs,
+    gapMs: agentMs - toolMs,
+    ...(dispatchedAt === undefined && respondedAt === undefined
+      ? {}
+      : {
+          host: {
+            dispatchToFirstCommandMs: interval(dispatchedAt, commands[0]?.startedAt),
+            dispatchToCaptureMs: interval(dispatchedAt, capture?.startedAt),
+            dispatchToAcceptedMs: interval(dispatchedAt, acceptedAt),
+            lastCommandToResponseMs: interval(commands.at(-1)?.finishedAt, respondedAt),
+          },
+        }),
+  };
+}
+
+/** The first take's capture and render split from the CLI's own run summary, and its length. */
+async function firstTake(project: string, first: Candidate | undefined) {
+  const run = first
+    ? await readJson(join(project, `candidates/${first.id}/run.json`), runSchema).catch(
+        () => undefined,
+      )
+    : undefined;
+  return {
+    captureMs: run?.metrics.captureMs ?? null,
+    renderMs: run?.metrics.renderMs ?? null,
+    clipSeconds: first?.seconds ?? null,
+  };
 }
 
 export async function gradeTrial(input: {
@@ -276,6 +397,7 @@ export async function gradeTrial(input: {
         )
       : undefined;
   const rehearsals = commands.filter((command) => command.command === "plan rehearse");
+  const first = candidates[0];
   return {
     status,
     problems,
@@ -294,8 +416,15 @@ export async function gradeTrial(input: {
         commands.filter((command) => command.command === "record" && command.status === "ok")
           .length - 1,
       ),
-      firstCandidateMs: candidates[0] ? candidates[0].createdAt - clock : null,
+      ...(await firstTake(project, first)),
+      firstCandidateMs: first ? first.createdAt - clock : null,
       firstAcceptableVideoMs: accepted ? accepted.createdAt - clock : null,
+      ...timing({
+        commands,
+        clock,
+        acceptedAt: accepted?.createdAt,
+        completion: input.completion,
+      }),
     },
   };
 }
