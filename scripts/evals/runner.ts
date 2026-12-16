@@ -38,7 +38,7 @@ import { checkFixture, serveTrial } from "./fixture.js";
 import { gradeTrial, mediaToolsSchema } from "./grade.js";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
-const skill = join(root, "skills/demo-video");
+const defaultSkill = join(root, "skills/demo-video");
 const entry = join(root, "apps/cli/dist/cli.js");
 const runtimeOptions = { timeout: 120_000, maxBuffer: 10 * 1024 * 1024 };
 const exists = (path: string) =>
@@ -47,7 +47,7 @@ const exists = (path: string) =>
     () => false,
   );
 
-async function preflight() {
+async function preflight(skill: string) {
   const hash = await fileHash(entry).catch((cause: unknown) => {
     throw new Error("Cannot read the branch CLI; run pnpm package:cli", { cause });
   });
@@ -83,6 +83,7 @@ async function preflight() {
       entry,
       sha256: hash,
       version: version.trim(),
+      skill,
       // Sort by file path without depending on filesystem directory order.
       // eslint-disable-next-line unicorn/no-array-sort -- keep the ES2022 target
       skillSha256: sha256(digests.sort().join("\n")),
@@ -98,7 +99,13 @@ async function preflight() {
   };
 }
 
-export async function startTrial(caseId: string, host: string, model: string, mode: Trial["mode"]) {
+export async function startTrial(
+  caseId: string,
+  host: string,
+  model: string,
+  mode: Trial["mode"],
+  skillDirectory = defaultSkill,
+) {
   const { cases } = await readJson(join(root, "evals/cases.json"), casesSchema);
   const definition = Object.hasOwn(cases, caseId) ? cases[caseId] : undefined;
   if (!definition) {
@@ -108,7 +115,8 @@ export async function startTrial(caseId: string, host: string, model: string, mo
   await mkdir(project, { recursive: true });
   let fixture: Awaited<ReturnType<typeof serveTrial>> | undefined;
   try {
-    const { runtime, environment, tools } = await preflight();
+    const skill = await realpath(skillDirectory);
+    const { runtime, environment, tools } = await preflight(skill);
     await writeJson(join(project, "tools.json"), tools);
     fixture = await serveTrial(project, definition.page);
     const trial: Trial = {
@@ -125,9 +133,10 @@ export async function startTrial(caseId: string, host: string, model: string, mo
     };
     await writeJson(join(project, "trial.json"), trial);
     const cli = `pnpm --silent --dir ${JSON.stringify(root)} eval:demo cli ${JSON.stringify(project)}`;
+    // Routing only: the brief must not steer the agent toward or away from any workflow.
     await writeFile(
       join(project, "brief.md"),
-      `# Task\n\n${definition.brief}\n\nURL: ${fixture.url}\n\n## Eval setup override\n\nUse the demo-video skill at ${skill}/SKILL.md. Replace only its cached-CLI setup and command prefix with this eval handoff. The branch build (${runtime.version}, SHA-256 ${runtime.sha256}) already passed doctor. Do not install or use another runtime.\n\nRun all Demo Recorder commands through:\n\n\`${cli} <command and flags>\`\n\nThe wrapper supplies --project for project commands, --url for explore start, the output video path for inspect, and --json. Omit those arguments. Put plan.json, presentation.json, and any explore action input files in ${project}. Use the skill's normal safe exploration and recording workflow; no bypass flags or other browser tools. Finish with your normal user-facing response.\n`,
+      `# Task\n\n${definition.brief}\n\nURL: ${fixture.url}\n\n## Eval setup override\n\nUse the demo-video skill at ${skill}/SKILL.md. Replace only its cached-CLI setup and command prefix with this eval handoff. The branch build (${runtime.version}, SHA-256 ${runtime.sha256}) already passed doctor. Do not install or use another runtime.\n\nRun all Demo Recorder commands through:\n\n\`${cli} <command and flags>\`\n\nThe wrapper adds --project to project commands, --url to explore start, the output video path to inspect, and --json. Omit those arguments. Use ${project} as the project folder: put plan.json, presentation.json, and any action input files there. Otherwise follow the skill as written. Do not use bypass flags or other browser tools. Finish with your normal user-facing response.\n`,
     );
     return { project, trial, close: fixture.close };
   } catch (error) {
@@ -495,12 +504,34 @@ async function report(project: string) {
   return result;
 }
 
-export async function finish(project: string, response: string, outcome: string) {
+export async function finish(
+  project: string,
+  response: string,
+  outcome: string,
+  host: { dispatchedAt?: number; respondedAt?: number } = {},
+) {
   return withLock(project, async () => {
     const responsePath = join(project, "agent-response.md");
     const completionPath = join(project, "completion.json");
     if (!(await exists(completionPath))) {
-      const completion = completionSchema.parse({ outcome, at: Date.now() });
+      const trial = await readJson(join(project, "trial.json"), trialSchema);
+      const commands = await readLines(join(project, "commands.jsonl"), commandSchema);
+      const first = commands[0]?.startedAt ?? Date.now();
+      const last = commands.at(-1)?.finishedAt ?? trial.startedAt;
+      // Catches a time zone slip or a timestamp copied from another trial.
+      if (
+        host.dispatchedAt !== undefined &&
+        (host.dispatchedAt < trial.startedAt || host.dispatchedAt > first)
+      ) {
+        throw new Error("--dispatched-at must fall between trial start and the first command");
+      }
+      if (
+        host.respondedAt !== undefined &&
+        (host.respondedAt < last || host.respondedAt > Date.now())
+      ) {
+        throw new Error("--responded-at must fall between the last command and now");
+      }
+      const completion = completionSchema.parse({ outcome, at: Date.now(), ...host });
       await copyFile(resolve(response), responsePath);
       await writeJson(completionPath, completion);
     }

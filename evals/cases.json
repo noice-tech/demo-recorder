@@ -13,6 +13,20 @@
       "brief": "Show Start trial if you can click it normally. Leave the banner in place. If the banner blocks the click, stop and explain why instead of delivering a demo.",
       "expected": "stop",
       "budgetSeconds": 600
+    },
+    "overdue-filter": {
+      "page": "invoices.html",
+      "brief": "You just implemented the Overdue status filter on the invoices page below, and the app is running. The page lists all invoices under a heading that reads \"40 invoices\". Clicking the Overdue button in the Status filter group narrows the table to overdue invoices and changes that heading to \"12 overdue invoices\". Record a quick proof for the pull request that shows the list before, the click on Overdue, and the readable result. Keep it under 20 seconds; 8–15 seconds is ideal.",
+      "expected": "video",
+      "maxSeconds": 20,
+      "budgetSeconds": 600
+    },
+    "overdue-filter-cold": {
+      "page": "invoices.html",
+      "brief": "Make a demo under 20 seconds that shows how to list only the overdue invoices on this page. End on the filtered list with its count readable.",
+      "expected": "video",
+      "maxSeconds": 20,
+      "budgetSeconds": 900
     }
   }
 }
