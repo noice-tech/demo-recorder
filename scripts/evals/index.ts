@@ -28,7 +28,6 @@ async function start([caseId, host, model, skill, ...rest]: string[]) {
   process.once("SIGTERM", stop);
 }
 
-/** Host transcript times, never estimates: omit a flag when the host did not record it. */
 function hostTime(value: string | undefined): number | undefined {
   if (value === undefined) {
     return undefined;

@@ -4,8 +4,6 @@ import { contactSheetSamples } from "../../src/commands/inspect.js";
 const frames = (durationMs: number) =>
   contactSheetSamples(durationMs, 60).map((sample) => sample.frame);
 
-// inspect.integration.test.ts proves the rendered sheet ends on the final frame;
-// these cover the frame-count edge cases that would need many fixture videos.
 describe("contact sheet sampling", () => {
   it.each([
     { case: "a recorded clip", durationMs: 8_633.333, first: 0, last: 517 },

@@ -5,10 +5,6 @@ import {
   type Viewport,
 } from "@noice-tech/demo-recorder-core";
 
-// ---------------------------------------------------------------------------
-// Canvas geometry
-// ---------------------------------------------------------------------------
-
 export const BROWSER_TITLE_BAR_HEIGHT = 48;
 
 export type ProductDemoGeometry = {
@@ -66,10 +62,6 @@ export function productDemoGeometry(
     },
   };
 }
-
-// ---------------------------------------------------------------------------
-// Background raster
-// ---------------------------------------------------------------------------
 
 type Rgb = readonly [number, number, number];
 type RgbStop = { color: Rgb; position: number };
@@ -150,10 +142,6 @@ export function generateBackgroundRaster(
   return Buffer.concat([header, pixels]);
 }
 
-// ---------------------------------------------------------------------------
-// Browser frame overlay drawings
-// ---------------------------------------------------------------------------
-
 export type BrowserFrameDensity = "full" | "compact" | "narrow";
 export type BrowserFrameTheme = "dark" | "light";
 
@@ -223,9 +211,15 @@ function rect(x: number, y: number, width: number, height: number): Rect {
   return { x: rounded(x), y: rounded(y), width: rounded(width), height: rounded(height) };
 }
 
+function densityFor(width: number): BrowserFrameDensity {
+  if (width >= 900) {
+    return "full";
+  }
+  return width >= 520 ? "compact" : "narrow";
+}
+
 export function computeBrowserFrameLayout(browser: Rect): BrowserFrameLayout {
-  const density: BrowserFrameDensity =
-    browser.width >= 900 ? "full" : browser.width >= 520 ? "compact" : "narrow";
+  const density = densityFor(browser.width);
   const scale = clamp(browser.width / 1340, 0.72, 1.08);
   const toolbarY = browser.y;
   const controlHeight = clamp(30 * scale, 26, 32);
@@ -265,7 +259,7 @@ export function computeBrowserFrameLayout(browser: Rect): BrowserFrameLayout {
   const safeLeft = navigation.x + navigation.width + groupGap;
   const safeRight = actionGroup.x - groupGap;
   const availableAddressWidth = Math.max(24, safeRight - safeLeft);
-  const preferredAddressRatio = density === "full" ? 0.38 : density === "compact" ? 0.36 : 0.4;
+  const preferredAddressRatio = { full: 0.38, compact: 0.36, narrow: 0.4 }[density];
   const preferredAddressWidth = clamp(
     browser.width * preferredAddressRatio,
     density === "narrow" ? 96 : 180,
@@ -316,11 +310,11 @@ export function formatBrowserAddress(value: string, includePath: boolean): strin
     if (!includePath || url.pathname === "/") {
       return hostname;
     }
-    let pathname = url.pathname;
+    let pathname: string;
     try {
-      pathname = decodeURIComponent(pathname);
+      pathname = decodeURIComponent(url.pathname);
     } catch {
-      // Keep the encoded pathname when it contains an invalid escape sequence.
+      pathname = url.pathname;
     }
     pathname = [...pathname]
       .filter((character) => {
@@ -421,8 +415,7 @@ function filledIconDrawing(
 
 type IconPoint = readonly [number, number];
 
-// libass implicitly closes open contours. Expand strokes into filled, round-ended
-// segments instead of using borders on open paths (which introduce diagonals).
+// EXTERNAL: libass closes open contours, so strokes are drawn as filled round-ended segments.
 function roundStrokePath(points: readonly IconPoint[], width = 1.2): string {
   const radius = width / 2;
   const contours: string[] = [];
@@ -460,8 +453,6 @@ function roundStrokePath(points: readonly IconPoint[], width = 1.2): string {
 }
 
 function reloadIconDrawings(value: Rect, theme: BrowserFrameTheme): BrowserFrameDrawing[] {
-  // One continuous filled silhouette: smooth circular Béziers and an integrated
-  // chevron. Overlapping stroke contours made the old arc/arrow junction ragged.
   const path = [
     "m 8 3.8",
     "b 5.128 3.8 2.8 6.128 2.8 9",
@@ -603,7 +594,6 @@ export function drawBrowserFrame(
       layout.actions.tabs,
       [
         roundStrokePath([
-          // Only the exposed top and left edges of the rear square are drawn.
           [3.5, 11],
           [3, 11],
           [2.25, 10.8],

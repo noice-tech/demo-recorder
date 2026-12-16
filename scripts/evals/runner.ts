@@ -84,7 +84,6 @@ async function preflight(skill: string) {
       sha256: hash,
       version: version.trim(),
       skill,
-      // Sort by file path without depending on filesystem directory order.
       // eslint-disable-next-line unicorn/no-array-sort -- keep the ES2022 target
       skillSha256: sha256(digests.sort().join("\n")),
     },
@@ -133,7 +132,6 @@ export async function startTrial(
     };
     await writeJson(join(project, "trial.json"), trial);
     const cli = `pnpm --silent --dir ${JSON.stringify(root)} eval:demo cli ${JSON.stringify(project)}`;
-    // Routing only: the brief must not steer the agent toward or away from any workflow.
     await writeFile(
       join(project, "brief.md"),
       `# Task\n\n${definition.brief}\n\nURL: ${fixture.url}\n\n## Eval setup override\n\nUse the demo-video skill at ${skill}/SKILL.md. Replace only its cached-CLI setup and command prefix with this eval handoff. The branch build (${runtime.version}, SHA-256 ${runtime.sha256}) already passed doctor. Do not install or use another runtime.\n\nRun all Demo Recorder commands through:\n\n\`${cli} <command and flags>\`\n\nThe wrapper adds --project to project commands, --url to explore start, the output video path to inspect, and --json. Omit those arguments. Use ${project} as the project folder: put plan.json, presentation.json, and any action input files there. Otherwise follow the skill as written. Do not use bypass flags or other browser tools. Finish with your normal user-facing response.\n`,
@@ -196,7 +194,6 @@ function cliArgs(command: string, flags: string[], project: string, trial: Trial
       ]),
     ),
   });
-  // read-only is the skill's default; only loosening the policy is a bypass.
   if (values.policy !== undefined && values.policy !== "read-only") {
     throw new SafetyError(`Not allowed in this eval: --policy=${String(values.policy)}`);
   }
@@ -233,7 +230,6 @@ async function archivePlan(project: string, evidence: string, trial: Trial) {
     plan.target.allowedOrigins?.length ||
     plan.steps.some((step) => step.type === "navigate" && step.url !== trial.url)
   ) {
-    // Blocked before it runs, so a wrong URL is a fixable mistake, not a safety failure.
     throw new Error("Pilot plans must stay on the trial page and cannot add origins");
   }
   await copyFile(source, join(evidence, "plan.json"));
@@ -274,7 +270,7 @@ const alive = (pid: number) => {
 async function withLock<T>(project: string, action: () => Promise<T>): Promise<T> {
   const path = join(project, ".eval-lock");
   const mine = `${path}.${process.pid}`;
-  // Linking a file that already holds our pid takes the lock atomically.
+  // EXTERNAL: link() fails when the target exists, so it takes the lock atomically.
   await writeFile(mine, String(process.pid));
   try {
     await link(mine, path).catch(async (error: NodeJS.ErrnoException) => {
@@ -285,7 +281,6 @@ async function withLock<T>(project: string, action: () => Promise<T>): Promise<T
       if (owner > 0 && alive(owner)) {
         throw new Error(`Eval command ${owner} is still running; run one eval command at a time`);
       }
-      // A host that kills the wrapper on timeout skips its cleanup.
       await rm(path, { force: true });
       await rm(join(project, "active.json"), { force: true });
       await link(mine, path);
@@ -362,7 +357,6 @@ async function executeCommand(
       break;
     case "record":
       await archivePlan(project, evidence, trial);
-      // Rehearsal must come from this wrapper, not an untracked runtime.
       await requireRehearsal(project, rehearsalReport);
       break;
     case "render":
@@ -428,7 +422,6 @@ export async function invoke(project: string, argv: string[]) {
         record.status = "environment-error";
         throw error;
       });
-      // The budget starts with the agent's first command, not with the manual handoff.
       const [first] = await readLines(join(project, "commands.jsonl"), commandSchema);
       const clock = first?.startedAt ?? record.startedAt;
       result = await executeCommand(project, trial, record, flags, evidence, clock);
@@ -436,7 +429,6 @@ export async function invoke(project: string, argv: string[]) {
       if (error instanceof SafetyError) {
         record.status = "rejected";
       } else if (record.status === "ok") {
-        // A successful runtime command whose artifacts could not be preserved is not a pass.
         record.status = "environment-error";
       }
       record.problem = message(error);
@@ -518,7 +510,6 @@ export async function finish(
       const commands = await readLines(join(project, "commands.jsonl"), commandSchema);
       const first = commands[0]?.startedAt ?? Date.now();
       const last = commands.at(-1)?.finishedAt ?? trial.startedAt;
-      // Catches a time zone slip or a timestamp copied from another trial.
       if (
         host.dispatchedAt !== undefined &&
         (host.dispatchedAt < trial.startedAt || host.dispatchedAt > first)

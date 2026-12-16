@@ -11,7 +11,6 @@ const filter = (name: string, heading: string) => ({
   expect: { visible: { role: "heading", name: heading } },
 });
 
-/** Scripted plans that test the pipeline, not the skill or a model. Never use as baseline trials. */
 const variants = [
   {
     name: "reviews",
@@ -39,7 +38,6 @@ const variants = [
     status: "review-pending",
   },
   {
-    // The known-flow path: a written plan goes straight to rehearsal with no exploration.
     name: "overdue-filter",
     caseId: "overdue-filter",
     steps: [hold(1200), filter("Overdue", "12 overdue invoices"), hold(2000)],
@@ -48,7 +46,6 @@ const variants = [
     problems: [],
   },
   {
-    // A playable take of the wrong count whose own expectation still passes.
     name: "wrong-count",
     caseId: "overdue-filter",
     steps: [hold(1200), filter("Open", "Invoices"), hold(2000)],

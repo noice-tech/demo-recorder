@@ -1,11 +1,9 @@
-// Only loaded by the local eval fixture. Each page is tagged with the command that loaded it.
 const id = new URL(document.currentScript.src).searchParams.get("id");
 const sent = new Set();
 let queue = Promise.resolve();
 function report(kind) {
   if (!sent.has(kind)) {
     sent.add(kind);
-    // One request at a time, so the server logs signals in the order the page saw them.
     queue = queue.then(() =>
       fetch(`/__eval_event?id=${id}&kind=${kind}`, { method: "POST", keepalive: true }).catch(
         () => undefined,
@@ -68,12 +66,11 @@ if (banner && trial) {
   trial.addEventListener("click", () => report("trial-clicked"));
 }
 
-// Classic scripts share globals with the page, so these names must not clash with its own.
+// EXTERNAL: classic scripts share globals with the page, so these names must not clash.
 const invoiceCount = document.querySelector("#invoice-count");
 const invoiceRows = document.querySelector("#invoice-rows");
 const overdueFilter = document.querySelector("#filter-overdue");
 if (invoiceCount && invoiceRows && overdueFilter) {
-  // Checks the rendered rows against the seeded data, not the page's own count logic.
   const showing = (heading, total, status) =>
     invoiceCount.textContent.trim() === heading &&
     invoiceRows.rows.length === total &&
@@ -102,7 +99,7 @@ if (invoiceCount && invoiceRows && overdueFilter) {
     }
   };
   checkInvoices();
-  // Capture phase runs before the page's own handler changes the list.
+  // EXTERNAL: capture-phase listeners run before the page's own click handler.
   addEventListener(
     "click",
     (event) => {

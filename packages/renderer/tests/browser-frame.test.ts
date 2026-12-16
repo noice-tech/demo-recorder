@@ -53,29 +53,30 @@ describe("browser frame layout", () => {
     "renders toolbar actions as filled strokes in %s mode",
     (theme) => {
       const layout = computeBrowserFrameLayout({ x: 20, y: 30, width: 1340, height: 886 });
-      const controls = drawBrowserFrame(layout, theme).filter((drawing) => drawing.layer === 6);
-      // Back, share, new tab, tabs, shield, reload. The shield remains a closed outline.
-      for (const index of [0, 1, 2, 3, 5]) {
-        expect(controls[index]!.text).toContain("\\p1\\bord0\\1c&");
-        expect(controls[index]!.text).not.toContain("\\1a&HFF&");
+      const [back, share, newTab, tabs, _outlinedShield, reload] = drawBrowserFrame(
+        layout,
+        theme,
+      ).filter((drawing) => drawing.layer === 6);
+      for (const icon of [back, share, newTab, tabs, reload]) {
+        expect(icon!.text).toContain("\\p1\\bord0\\1c&");
+        expect(icon!.text).not.toContain("\\1a&HFF&");
       }
-      expect(controls[1]!.text).not.toBe(controls[3]!.text);
+      expect(share!.text).not.toBe(tabs!.text);
     },
   );
 
   it("matches the reference icon silhouettes", () => {
     const layout = computeBrowserFrameLayout({ x: 20, y: 30, width: 1340, height: 886 });
-    const controls = drawBrowserFrame(layout, "light").filter((drawing) => drawing.layer === 6);
-    // The share box has two shoulders, leaving an opening around its arrow.
-    expect(controls[1]!.text).toContain("m 5.5 6.1 l 4.5 6.1");
-    expect(controls[1]!.text).toContain("m 11.5 6.1 l 10.5 6.1");
-    // Front tab sits below and to the right of the rear tab.
-    expect(controls[3]!.text).toContain("m 3 0.9 l 9.5 0.9");
-    expect(controls[3]!.text).toContain("m 6.5 4.4 l 13 4.4");
-    // Reload uses a single continuous Bézier silhouette, not overlapping strokes.
-    expect(controls[5]!.text.match(/\bm /g)).toHaveLength(1);
-    expect(controls[5]!.text).toContain("m 8 3.8 b 5.128 3.8");
-    expect(controls[5]!.text).toContain("l 10 4.8 b 10.22 4.58 10.22 4.22 10 4");
+    const [, share, , tabs, , reload] = drawBrowserFrame(layout, "light").filter(
+      (drawing) => drawing.layer === 6,
+    );
+    expect(share!.text).toContain("m 5.5 6.1 l 4.5 6.1");
+    expect(share!.text).toContain("m 11.5 6.1 l 10.5 6.1");
+    expect(tabs!.text).toContain("m 3 0.9 l 9.5 0.9");
+    expect(tabs!.text).toContain("m 6.5 4.4 l 13 4.4");
+    expect(reload!.text.match(/\bm /g)).toHaveLength(1);
+    expect(reload!.text).toContain("m 8 3.8 b 5.128 3.8");
+    expect(reload!.text).toContain("l 10 4.8 b 10.22 4.58 10.22 4.22 10 4");
   });
 
   it("groups toolbar controls with pill surfaces and shared window corners", () => {

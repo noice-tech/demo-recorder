@@ -9,8 +9,7 @@ describe("FFmpeg capability parsers", () => {
     expect([...filters]).toEqual(["overlay", "ass", "scale"]);
   });
 
-  it("extracts filters from FFmpeg 8 output with two flag columns", () => {
-    // Verbatim excerpt of `ffmpeg -hide_banner -filters` from FFmpeg 8.0.1.
+  it("extracts filters from verbatim FFmpeg 8.0.1 output with two flag columns", () => {
     const output = [
       "Filters:",
       "  T.. = Timeline support",

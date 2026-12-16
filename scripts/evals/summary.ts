@@ -28,7 +28,6 @@ type Result = z.infer<typeof resultSchema> & { directory: string };
 type Metrics = Result["metrics"];
 type AgentTrial = Result & { trial: Trial };
 
-/** The median over trials that have the value, marked when some trials lack it. */
 function cell(results: Result[], pick: (metrics: Metrics) => number | null | undefined, ms = true) {
   const values = results
     .map((result) => pick(result.metrics))
@@ -68,7 +67,6 @@ async function readResults(directory: string) {
 export async function summarize(directory: string): Promise<string> {
   const { results, unfinished } = await readResults(directory);
   const trials = results.filter((result): result is AgentTrial => result.trial?.mode === "manual");
-  // Only rows that differ in nothing but the skill are a comparison.
   const groups = new Map<string, AgentTrial[]>();
   for (const result of trials) {
     const { caseId, runtime, host, model } = result.trial;

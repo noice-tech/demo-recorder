@@ -57,7 +57,6 @@ describe("a demo run", () => {
     });
     await cli("explore", "finish", "--project", project);
 
-    // The first plan misnames the button; one repair makes it pass.
     const planPath = join(project, "plan.json");
     await writeFile(planPath, JSON.stringify(planWith("Create")));
     await expect(cli("plan", "rehearse", "--project", project)).rejects.toThrow(
@@ -83,7 +82,6 @@ describe("a demo run", () => {
     expect(phaseTotal).toBeLessThanOrEqual(run.metrics.totalMs ?? 0);
     expect(run.metrics.toolMs).toBeLessThanOrEqual(run.metrics.totalMs ?? 0);
 
-    // Every run command is logged under the run that explore start began.
     const log = (await readFile(join(project, "run-log.jsonl"), "utf8"))
       .trim()
       .split("\n")
@@ -103,7 +101,6 @@ describe("a demo run", () => {
     const stopped = await mkdtemp(join(tmpdir(), "demo-recorder-interrupt-"));
     try {
       const plan = planWith("Create project");
-      // Waits long enough on a status that never shows to be stopped midway.
       plan.steps[1] = {
         type: "hold",
         durationMs: 100,
@@ -112,7 +109,6 @@ describe("a demo run", () => {
       await writeFile(join(stopped, "plan.json"), JSON.stringify(plan));
       const child = startCli("record", "--skip-rehearsal", "--project", stopped);
       const exited = new Promise((done) => child.on("exit", done));
-      // Capture has started once the recording folder exists.
       for (let tries = 0; tries < 300; tries += 1) {
         if (
           await access(join(stopped, "recording")).then(

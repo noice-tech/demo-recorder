@@ -26,7 +26,6 @@ export type ActResult = {
   blocked: readonly string[];
 };
 
-/** The action on exactly the observed element, through Playwright's `aria-ref` engine. */
 function exactAction(action: ExplorationAction, ref: string): Action {
   const target: Target = { selector: `aria-ref=${ref}` };
   switch (action.type) {
@@ -62,11 +61,6 @@ function actionRisk(
   return { risk: classifyRisk(facts, allowedOrigins), allowedOrigin: true };
 }
 
-/**
- * The plan target for an element: its role and exact accessible name, narrowed
- * by the nearest named container when the page repeats that control. It is
- * recordable only when it resolves to exactly this one element.
- */
 async function durableTarget(
   session: Session,
   element: ResolvedRef,
@@ -102,8 +96,6 @@ export async function act(input: {
   viewport: { width: number; height: number };
 }): Promise<ActResult> {
   const { project, session, policy, lastObservationId, action, viewport } = input;
-  // Refs are observation-scoped, so only ref-based actions must name the current
-  // observation. navigate, scroll, hold, and a page-level press carry no ref.
   const ref = "ref" in action ? action.ref : undefined;
   if (ref !== undefined) {
     const observationId = "observationId" in action ? action.observationId : undefined;
@@ -121,8 +113,7 @@ export async function act(input: {
     if (!observed) {
       throw new Error(`Element ${ref} is not part of observation ${lastObservationId}`);
     }
-    // Ref numbers belong to the command that observed them. Find the same node in
-    // a fresh snapshot by its position, and confirm it is still the same element.
+    // EXTERNAL: Playwright aria-ref numbers belong to the snapshot that produced them.
     element = await session.resolveElement(observed.path);
     if (element?.role !== observed.role || element.name !== observed.name) {
       throw new Error(
@@ -144,14 +135,12 @@ export async function act(input: {
   try {
     await session.perform(planAction);
   } catch (error) {
-    // Name the element as the agent saw it, not by its ref selector.
     if (error instanceof ActionError && element) {
       throw error.about(element.name ? `${element.role} "${element.name}"` : element.role);
     }
     throw error;
   }
   if (scrollBefore) {
-    // Wheel scrolling finishes asynchronously; observe the page where it lands.
     await settleAfterChange({
       before: scrollBefore,
       read: () => session.scrollPosition(),

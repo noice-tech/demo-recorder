@@ -7,12 +7,10 @@ import { inspectOptions, runInspect } from "../src/commands/inspect.js";
 import { parseArguments } from "../src/support/args.js";
 
 const ffmpeg = process.env.DEMO_RECORDER_FFMPEG ?? "ffmpeg";
-// Tiles are 480x270, separated and framed by 4 px, in a 4x3 grid.
 const TILE = { width: 480, height: 270, gap: 4, columns: 4 };
 
 let directory: string;
 
-/** Luma at the center of a tile, read back from the rendered sheet. */
 async function tileLuma(sheet: string, index: number): Promise<number> {
   const column = index % TILE.columns;
   const row = Math.floor(index / TILE.columns);
@@ -47,8 +45,6 @@ afterAll(async () => {
 
 describe("inspect --contact-sheet", () => {
   it("ends the sheet on the video's final frame", async () => {
-    // 2 s at 60 FPS: frames 0..118 are black and only frame 119 is white, the
-    // way a demo ends on its result.
     const video = join(directory, "final frame.mp4");
     await runProcess(ffmpeg, [
       "-hide_banner",
@@ -73,7 +69,6 @@ describe("inspect --contact-sheet", () => {
     expect(await tileLuma(result.contactSheet, 0)).toBeLessThan(40);
     expect(await tileLuma(result.contactSheet, 10)).toBeLessThan(40);
     expect(await tileLuma(result.contactSheet, 11)).toBeGreaterThan(200);
-    // The agent maps tiles back to moments in the video.
     expect(result.contactSheetTimesMs).toHaveLength(12);
     expect(result.contactSheetTimesMs[0]).toBe(0);
     expect(result.contactSheetTimesMs.at(-1)).toBe(1_983);

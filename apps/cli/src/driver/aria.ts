@@ -71,7 +71,6 @@ const OUTLINE_ROLES = new Set([
   "status",
   "alert",
 ]);
-/** Containers worth showing when named, so a control's place stays readable. */
 const NAMED_CONTAINERS = new Set([
   "dialog",
   "alertdialog",
@@ -99,7 +98,6 @@ export function outlineOf(snapshot: string): string {
       continue;
     }
     const [, indent = "", role = "", rest = ""] = match;
-    // Any line at or above a kept element's depth ends that element's subtree.
     while (open.length > 0 && (open.at(-1) ?? 0) >= indent.length) {
       open.pop();
     }

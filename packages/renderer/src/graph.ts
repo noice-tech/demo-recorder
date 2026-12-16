@@ -177,8 +177,6 @@ export type ProductDemoFilterGraph = {
   durationMs: number;
 };
 
-// Signed-distance coverage gives every raster layer the same antialiased corners.
-// These filters run on single-frame assets, not on every frame of the recording.
 function roundedAlpha(width: number, height: number, radius: number, x: number, y: number): string {
   const dx = `abs(X+0.5-${number(x + width / 2)})-${number(width / 2 - radius)}`;
   const dy = `abs(Y+0.5-${number(y + height / 2)})-${number(height / 2 - radius)}`;

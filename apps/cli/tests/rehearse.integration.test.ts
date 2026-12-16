@@ -71,7 +71,6 @@ describe("plan rehearse and record", () => {
     await zoomOn(project, 3);
     await cli("plan", "rehearse", "--project", project);
 
-    // Styling edits keep the rehearsal valid, so record checks the anchors again.
     await zoomOn(project, 2);
     await expect(cli("record", "--project", project)).rejects.toThrow(holdProblem);
     expect(await exists(join(project, "recording"))).toBe(false);
@@ -93,7 +92,6 @@ describe("plan rehearse and record", () => {
     expect(report.error).toContain("steps[2].target");
     expect(await exists(join(project, "rehearsal-report.json"))).toBe(false);
 
-    // Record checks the plan before it looks for an approving rehearsal.
     await expect(cli("record", "--project", project)).rejects.toThrow("steps[1].expect");
 
     await writeFile(join(project, "plan.json"), "not-secret-data");
@@ -105,11 +103,9 @@ describe("plan rehearse and record", () => {
   }, 30_000);
 
   it("find a link by its landmark and a heading by its level, and refuse ambiguous scopes", async () => {
-    // The footer repeats the banner's link, and the page repeats the heading at level 2.
     const project = await projectWith([
       { type: "scroll", to: { role: "link", name: "Plans", within: { role: "banner" } } },
       { type: "scroll", to: { role: "heading", name: "Specs", level: 3 } },
-      // Preserve named scopes when the combined locator identifies just one link.
       {
         type: "scroll",
         to: { role: "link", name: "Terms", within: { role: "navigation", name: "Site" } },
@@ -128,12 +124,10 @@ describe("plan rehearse and record", () => {
         durationMs: 100,
         expect: { visible: { role: "heading", name: "Specs", level: 4 }, timeoutMs: 500 },
       }),
-      // Only the footer's navigation holds Terms, but a scope must be one container.
       failure({
         type: "scroll",
         to: { role: "link", name: "Terms", within: { role: "navigation" } },
       }),
-      // A list item takes no name from its text.
       failure({ type: "click", target: { role: "listitem", name: "Free returns" } }),
     ]);
     expect(wrongLevel).toContain('no heading "Specs" [level=4]');
@@ -162,7 +156,6 @@ describe("plan rehearse and record", () => {
 
   it("allow only the plan's origins, while embedded frames load from anywhere", async () => {
     const project = await projectWith([
-      // The preview frame comes from the other origin.
       {
         type: "hold",
         durationMs: 100,
@@ -246,7 +239,6 @@ describe("plan rehearse and record", () => {
   it("rehearse without sitting through holds, then record the page change at its click", async () => {
     const project = await projectWith([
       { type: "hold", durationMs: 4_000 },
-      // No expect: the address bar must follow the click anyway.
       { type: "click", target: { role: "link", name: "Back to workspace" } },
       { type: "hold", durationMs: 600 },
     ]);
@@ -254,7 +246,6 @@ describe("plan rehearse and record", () => {
     await cli("plan", "rehearse", "--project", project);
     expect(Date.now() - startedAt).toBeLessThan(4_000);
 
-    // Hold lengths are pacing, so shortening one keeps the rehearsal's approval.
     await editPlan(project, (plan) => {
       plan.steps[1] = { ...plan.steps[1], durationMs: 300 };
     });

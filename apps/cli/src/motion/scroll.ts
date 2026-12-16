@@ -124,6 +124,6 @@ export async function smoothScroll(
     await sink.wheel(delta.deltaX, delta.deltaY);
   }
 
-  // Playwright does not wait for the final wheel event to produce a painted frame.
+  // EXTERNAL: Playwright does not wait for the final wheel event to produce a painted frame.
   await sink.waitForTimeout(FINAL_PAINT_DELAY_MS);
 }

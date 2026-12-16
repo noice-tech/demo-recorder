@@ -21,7 +21,6 @@ import { readJson, writeFileAtomic, writeJsonAtomic } from "../support/files.js"
 import { requirePresentationFits } from "../renderer/prepare-recording.js";
 import { planDigest } from "../support/rehearsal.js";
 
-/** Holds only pace the recording; rehearsal checks the steps without sitting through them. */
 const REHEARSAL_HOLD_MS = 250;
 
 export const rehearseOptions: OptionDefinitions = {
@@ -32,11 +31,9 @@ export const rehearseOptions: OptionDefinitions = {
   "storage-state": { type: "string" },
 };
 
-/** Returns the evidence files written; a page stuck mid-navigation may yield none. */
 async function writeEvidence(project: string, step: number, session: Session): Promise<string[]> {
   const screenshot = `evidence/step-${step}.png`;
   const snapshot = `evidence/step-${step}.yml`;
-  // Remove files from an earlier rehearsal so they cannot pass for this one.
   await Promise.all([screenshot, snapshot].map((path) => rm(join(project, path), { force: true })));
   const written = await Promise.all([
     session.screenshot(join(project, screenshot)).then(
@@ -115,8 +112,6 @@ export async function planRehearse(args: ParsedArguments): Promise<unknown> {
     ...(storageStatePath ? { storageStatePath } : {}),
   });
 
-  // Reveal targets the same way the recorder does, so a target that cannot be
-  // scrolled into view fails here instead of after a full capture.
   const revealSurface: RevealSurface = {
     bounds: (target) => session.bounds(target),
     present: async (target) => (await session.countMatches(target)) > 0,

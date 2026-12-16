@@ -61,7 +61,6 @@ function latestClickAt(clicks: readonly ClickEvent[], timestampMs: number): Clic
   return undefined;
 }
 
-// The tip is the origin so click feedback never shifts the pointer hotspot.
 const cursorPath = "m 0 0 l 0 21 l 5.5 16.5 l 9.5 26 l 13 24.5 l 9 15 l 17 15 l 0 0";
 
 function circlePath(radius: number): string {

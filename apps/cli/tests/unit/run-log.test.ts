@@ -23,7 +23,6 @@ describe("summarizeRun", () => {
     const summary = summarizeRun({
       runId: "run-2",
       entries: [
-        // An earlier run in the same project, including a failed recording.
         entry("run-1", "explore start", 0, 1),
         entry("run-1", "record", 2, 3, false),
         entry("run-2", "explore start", 10, 1),
@@ -31,7 +30,6 @@ describe("summarizeRun", () => {
         entry("run-2", "explore finish", 14, 1),
         entry("run-2", "plan rehearse", 20, 5, false),
         entry("run-2", "plan rehearse", 30, 5),
-        // Logged after the recording started, so not part of what led to it.
         entry("run-2", "render", 60, 5),
       ],
       record,
@@ -67,7 +65,6 @@ describe("summarizeRun", () => {
         entry("run-4", "explore start", 0, 1),
         entry("run-4", "plan rehearse", 5, 2),
         entry("run-4", "record", 10, 8),
-        // Polishing: a harness timeout stops one recording, another fails.
         { ...entry("run-4", "record", 20, 4, false), interrupted: true },
         entry("run-4", "record", 30, 5, false),
       ],

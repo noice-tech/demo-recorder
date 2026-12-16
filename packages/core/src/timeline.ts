@@ -8,10 +8,6 @@ import type {
   Viewport,
 } from "./recording.js";
 
-/* ------------------------------------------------------------------ */
-/* Layout                                                              */
-/* ------------------------------------------------------------------ */
-
 export type Point = { x: number; y: number };
 export type Rect = { x: number; y: number; width: number; height: number };
 
@@ -54,10 +50,6 @@ export function projectViewportPoint(
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Cursor interpolation                                                */
-/* ------------------------------------------------------------------ */
-
 export type CursorPosition = { x: number; y: number };
 
 export function cursorPositionAt(
@@ -85,10 +77,6 @@ export function cursorPositionAt(
     y: before.y + (after.y - before.y) * progress,
   };
 }
-
-/* ------------------------------------------------------------------ */
-/* Click clusters                                                      */
-/* ------------------------------------------------------------------ */
 
 export type ClusterOptions = {
   clickClusterRadiusPx: number;
@@ -153,10 +141,6 @@ export function clusterClicks(
 
   return clusters.map(summarize);
 }
-
-/* ------------------------------------------------------------------ */
-/* Zoom windows, camera state, and trim                                */
-/* ------------------------------------------------------------------ */
 
 export type ZoomSegment = {
   startMs: number;
@@ -258,7 +242,6 @@ type CameraStateInput = {
 const SPRING_RESPONSE = 6;
 const SPRING_NORMALIZATION = 1 - (1 + SPRING_RESPONSE) * Math.exp(-SPRING_RESPONSE);
 
-/** A normalized critically damped spring: fast to focus, then gently settles. */
 const springStep = (progress: number): number => {
   const clamped = Math.min(1, Math.max(0, progress));
   return (
@@ -365,10 +348,6 @@ export function cameraStateAt(input: CameraStateInput): CameraState {
     activeSegment: segment,
   };
 }
-
-/* ------------------------------------------------------------------ */
-/* Renderer input                                                      */
-/* ------------------------------------------------------------------ */
 
 export type ProductDemoInput = {
   recording: Recording;

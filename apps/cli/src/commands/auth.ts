@@ -84,9 +84,7 @@ export async function authSave(args: ParsedArguments): Promise<unknown> {
   if (file.browser.pid !== undefined) {
     try {
       process.kill(file.browser.pid, "SIGTERM");
-    } catch {
-      // The browser process is already gone.
-    }
+    } catch {}
   }
   await removeFile(authSessionPath(project));
   return { saved: output };
@@ -119,9 +117,7 @@ export async function authStop(args: ParsedArguments): Promise<unknown> {
   if (file.browser.pid !== undefined) {
     try {
       process.kill(file.browser.pid, "SIGTERM");
-    } catch {
-      // The browser process is already gone.
-    }
+    } catch {}
   }
   await removeFile(authSessionPath(project));
   return { stopped: true };

@@ -95,10 +95,6 @@ function summarizeSession(file: SessionFile) {
   };
 }
 
-/**
- * What the agent reads. The outline keeps every control with its ref; the page's
- * text is in `snapshotFile`, or inline with `--full`.
- */
 function summarizeObservation(observation: Observation, args: ParsedArguments) {
   return {
     id: observation.id,
@@ -297,9 +293,7 @@ export async function exploreFinish(args: ParsedArguments): Promise<unknown> {
   if (closed && file.browser.pid !== undefined) {
     try {
       process.kill(file.browser.pid, "SIGTERM");
-    } catch {
-      // The browser process is already gone.
-    }
+    } catch {}
   } else if (connected && closed) {
     await connected.session.close();
   }

@@ -9,6 +9,10 @@
     {
       "name": "anti-slop",
       "specifier": "./scripts/oxlint-anti-slop.ts"
+    },
+    {
+      "name": "comments",
+      "specifier": "./scripts/oxlint-comments.ts"
     }
   ],
   "ignorePatterns": ["**/dist/**", "recordings/**", "output/**"],
@@ -16,6 +20,8 @@
     "anti-slop/no-chained-type-assertions": "error",
     "anti-slop/require-safety-comment-for-type-assertion": "error",
     "anti-slop/no-module-mocking": "error",
+    "comments/no-comments": "error",
+    "comments/unslop": "error",
     "curly": ["error", "all"],
     "complexity": [
       "warn",
@@ -23,8 +29,8 @@
         "max": 15
       }
     ],
-    "max-depth": ["warn", 4],
-    "no-nested-ternary": "warn",
+    "max-depth": ["error", 4],
+    "no-nested-ternary": "error",
     "no-unused-vars": [
       "error",
       {
@@ -37,7 +43,22 @@
         "ignoreRestSiblings": true
       }
     ],
-    "unicorn/no-unreadable-iife": "error"
+    "unicorn/no-unreadable-iife": "error",
+    "no-array-constructor": "error",
+    "no-case-declarations": "error",
+    "no-empty": ["error", { "allowEmptyCatch": true }],
+    "no-fallthrough": "error",
+    "no-prototype-builtins": "error",
+    "no-regex-spaces": "error",
+    "no-var": "error",
+    "prefer-const": "error",
+    "prefer-rest-params": "error",
+    "prefer-spread": "error",
+    "typescript/ban-ts-comment": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-namespace": "error",
+    "typescript/no-require-imports": "error",
+    "typescript/no-unsafe-function-type": "error"
   },
   "overrides": [
     {

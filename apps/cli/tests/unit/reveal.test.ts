@@ -4,10 +4,6 @@ import { revealTarget, type Rect, type RevealSurface } from "../../src/motion/re
 const viewport = { width: 1440, height: 900 };
 const target = { role: "button", name: "Launch project" };
 
-/**
- * A page whose content moves by the scrolled distance. Like a smooth wheel
- * scroll, the move shows up only after `lagReads` reads of the old position.
- */
 function fakePage(
   initial: Rect,
   options: { maxScrollY?: number; lagReads?: number; vanishOnScroll?: boolean } = {},
@@ -45,7 +41,6 @@ describe("revealTarget", () => {
   it.each([
     { case: "a visible target near the top", y: 19, height: 45, scroll: [] },
     { case: "a visible target touching the bottom", y: 850, height: 50, scroll: [] },
-    // Bottom at 1070 lands on the 15% bottom margin: 900 - 135 = 765.
     { case: "a target below the fold", y: 1019, height: 51, scroll: [305] },
     { case: "a target above the viewport", y: -200, height: 40, scroll: [-335] },
     { case: "a target taller than the comfortable area", y: 1000, height: 800, scroll: [865] },

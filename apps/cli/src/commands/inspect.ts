@@ -34,9 +34,7 @@ export function contactSheetSamples(
   if (!Number.isFinite(fps) || fps <= 0) {
     throw new Error("Video frame rate must be positive");
   }
-  // Constant-rate renders have duration = frames / fps up to ffprobe's microsecond
-  // rounding, so rounding recovers the exact frame count. If a variable-rate input
-  // overshoots, the tile filter still flushes the frames it received at EOF.
+  // EXTERNAL: ffprobe rounds durations to whole microseconds; Math.round recovers the frame count.
   const frameCount = Math.max(1, Math.round((durationMs * fps) / 1_000));
   const lastFrame = frameCount - 1;
   const slots = Math.max(1, Math.min(count, frameCount));
@@ -93,7 +91,6 @@ export async function runInspect(args: ParsedArguments): Promise<unknown> {
     video,
     ...metadata,
     contactSheet,
-    // Tiles read left to right, top to bottom.
     contactSheetTimesMs: samples.map((sample) => sample.timeMs),
   };
 }

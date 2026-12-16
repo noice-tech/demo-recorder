@@ -11,7 +11,6 @@ function openingTag(html: string): string {
   return tag.length > 120 ? `${tag.slice(0, 117)}…>` : tag;
 }
 
-/** The last reason Playwright's call log gives for not acting. */
 function reasonFrom(callLog: string): string | undefined {
   let reason: string | undefined;
   for (const raw of callLog.split("\n")) {

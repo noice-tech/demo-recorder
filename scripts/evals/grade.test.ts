@@ -53,7 +53,6 @@ const story = (...kinds: Signal["kind"][]) =>
 const checkOverdue = (signals: Signal[]) =>
   captureProblems({
     capture,
-    // No scroll: the result sits above the fold, so only the reviews case needs one.
     recording: { ...recording, events: [{ type: "navigation", url: invoices }] },
     signals,
     url: invoices,
@@ -65,7 +64,6 @@ describe("overdue filter evidence", () => {
 
   it("needs the initial list, a normal Overdue click and 12 overdue invoices, in order, in this take", () => {
     expect(checkOverdue(story(...all))).toEqual([]);
-    // A playable take of another filter: the list loaded, but the count shown is wrong.
     expect(checkOverdue(story("invoices-initial"))).toEqual([
       expect.stringContaining("click on Overdue"),
       expect.stringContaining("12 overdue invoices"),
@@ -225,7 +223,6 @@ describe("expected stop", () => {
       (
         await gradeTrial({
           ...stopped,
-          // 10.001s of agent commands; a late `finish` by the human is not agent time.
           commands: [{ ...rehearsal, finishedAt: 10_101 }],
           completion: { at: 60_000, outcome: "completed" },
           reviews: [],

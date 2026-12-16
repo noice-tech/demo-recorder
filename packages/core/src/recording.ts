@@ -120,7 +120,6 @@ const knownEventTypes = new Set<unknown>([
   "scroll",
 ]);
 
-/** Event types are additive: unknown types are ignored, malformed known ones are rejected. */
 const recordingEventsSchema = z
   .array(z.unknown())
   .transform((events) =>
