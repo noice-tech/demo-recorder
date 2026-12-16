@@ -55,18 +55,12 @@ function locatorFor(page: Page, target: Target, exact = true): Locator {
     // Responsive sites keep hidden copies of controls; a ref already names one element.
     return target.selector.startsWith("aria-ref=") ? locator : locator.filter({ visible: true });
   }
-  const root = target.within
-    ? page.frameLocator().getByRole(ariaRole(target.within.role), {
-        name: exactName(target.within.name),
-      })
-    : page.frameLocator();
-  if (target.role && target.name) {
-    return root.getByRole(ariaRole(target.role), {
-      name: exact ? exactName(target.name) : target.name,
-    });
-  }
+  const root = target.within ? locatorFor(page, target.within) : page.frameLocator();
   if (target.role) {
-    return root.getByRole(ariaRole(target.role));
+    return root.getByRole(ariaRole(target.role), {
+      ...(target.name ? { name: exact ? exactName(target.name) : target.name } : {}),
+      ...(target.level ? { level: target.level } : {}),
+    });
   }
   if (target.name) {
     return root.getByText(target.name);
@@ -88,6 +82,40 @@ async function countMatches(locator: Locator): Promise<number> {
   }
 }
 
+/** Only role-only scopes require a unique landmark; named scopes narrow the combined locator. */
+async function scopeProblem(page: Page, target: Target): Promise<string | undefined> {
+  if (!target.within || target.within.name) {
+    return undefined;
+  }
+  const containers = await countMatches(locatorFor(page, target.within));
+  return containers > 1
+    ? `${describeTarget(target)} is ambiguous: ${describeTarget(target.within)} matches ${containers} elements, and within must match one`
+    : undefined;
+}
+
+/**
+ * The text target to use instead, when the one element with this role and
+ * exactly this text has no accessible name, like a list item, which takes no
+ * name from its text.
+ */
+async function textTarget(page: Page, target: Target & { name: string }): Promise<string> {
+  const { name, ...unnamed } = target;
+  const element = locatorFor(page, unnamed).filter({ hasText: exactName(name) });
+  if ((await countMatches(element).catch(() => 0)) !== 1) {
+    return "";
+  }
+  // The snapshot quotes the accessible name right after the role, when there is one.
+  const line = await element.ariaSnapshot({ timeout: 1_000 }).catch(() => "");
+  if (!line || line.startsWith(`- ${target.role} "`)) {
+    return "";
+  }
+  const byText = { name, ...(target.within ? { within: target.within } : {}) };
+  if ((await countMatches(locatorFor(page, byText)).catch(() => 0)) !== 1) {
+    return "";
+  }
+  return ` (the ${target.role} with that text has no accessible name; match the text instead: ${JSON.stringify(byText)})`;
+}
+
 /** Full names of elements whose name merely contains the target's, for the error. */
 async function nearMatches(page: Page, target: Target): Promise<string> {
   if (!target.role || !target.name) {
@@ -95,7 +123,10 @@ async function nearMatches(page: Page, target: Target): Promise<string> {
   }
   const loose = locatorFor(page, target, false);
   const count = await countMatches(loose).catch(() => 0);
-  if (count === 0 || count > 3) {
+  if (count === 0) {
+    return textTarget(page, { ...target, name: target.name });
+  }
+  if (count > 3) {
     return "";
   }
   const lines = await Promise.all(
@@ -121,6 +152,10 @@ async function unique(page: Page, target: Target): Promise<Locator> {
   if (count === 0) {
     near ||= await nearMatches(page, target);
     throw new Error(`No element matches ${describeTarget(target)}${near}`);
+  }
+  const scope = await scopeProblem(page, target);
+  if (scope) {
+    throw new Error(scope);
   }
   if (count > 1) {
     throw new Error(`${describeTarget(target)} matches ${count} elements; it must be unique`);
@@ -158,8 +193,11 @@ async function waitForExpectation(
     if (expect.visible) {
       const locator = locatorFor(page, expect.visible);
       const count = await countMatches(locator);
+      const scope = count > 0 ? await scopeProblem(page, expect.visible) : undefined;
       if (count === 0) {
         problems.push(`no ${describeTarget(expect.visible)} is in the page`);
+      } else if (scope) {
+        problems.push(scope);
       } else if (!(await locator.first().isVisible())) {
         problems.push(`${describeTarget(expect.visible)} is in the page but not visible`);
       }
@@ -353,7 +391,9 @@ export async function createBrowserSession(input: BrowserSessionInput): Promise<
       await waitForExpectation(page, expect, () => activity(Boolean(expect.url)));
     },
     async countMatches(target: Target) {
-      return countMatches(locatorFor(page, target));
+      const count = await countMatches(locatorFor(page, target));
+      // One match inside one of several containers is not unique either.
+      return count === 1 && (await scopeProblem(page, target)) ? 2 : count;
     },
     async bounds(target: Target) {
       const locator = await unique(page, target);

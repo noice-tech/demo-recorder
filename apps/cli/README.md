@@ -57,6 +57,18 @@ This package is the command-line tool the `demo-video` skill runs. Your coding a
 
 For the complete workflow, documentation, and examples, see the [Demo Recorder repository](https://github.com/noice-tech/demo-recorder#readme).
 
+## Plans from earlier versions
+
+`plan rehearse` and `record` now reject plan fields that the runtime used to ignore, before any browser starts. Each problem names its path, such as `steps[2].expect: Unrecognized key: "visble"`. To migrate a plan:
+
+- Remove `constraints`. Nothing enforced it. The recording boundary blocks non-GET navigation, popups, downloads and direct top-level requests to unapproved origins. Redirects can leave those origins, and background requests can still change data. Use demo data.
+- Fix misspelled fields, and give every `expect` a `url` or `visible` check: `timeoutMs` alone checks nothing.
+- Use `selector` on its own, without `role`, `name`, `level`, or `within`.
+- `level` now applies, to `heading` targets only, so a wrong level fails instead of being ignored.
+- A role-only `within`, such as `{ "role": "banner" }`, must match exactly one container. Named scopes still narrow the combined locator.
+
+Rehearse the migrated plan before `record`. Changing only hold durations doesn't require another rehearsal.
+
 ## License
 
 Demo Recorder is available under the [MIT License](https://github.com/noice-tech/demo-recorder/blob/main/LICENSE).
