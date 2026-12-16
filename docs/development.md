@@ -40,10 +40,18 @@ pnpm package:cli
 pnpm test:integration
 pnpm demo:render <recording>
 pnpm clean
+pnpm ci:local         # full pull request gate
+pnpm signoff          # run the gate, push the branch, mark the commit as passing
 ```
 
 `pnpm check` runs linting, formatting, type checks, and fast unit tests. Turbo
 orders and caches workspace type checks and builds.
+
+There is no hosted CI. Pull requests merge on a `signoff` status that
+`pnpm signoff` publishes for the pushed commit after `pnpm ci:local` passes
+locally. `pnpm signoff` needs a clean worktree, `ffmpeg`, and the
+[gh-signoff](https://github.com/basecamp/gh-signoff) extension:
+`gh extension install basecamp/gh-signoff`.
 
 ## Recording and rendering
 

@@ -15,6 +15,8 @@
     "test:renderer": "vitest run --config vitest.integration.config.ts packages/renderer/tests/render.integration.test.ts",
     "eval:demo": "tsx scripts/evals/index.ts",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test",
+    "ci:local": "pnpm install --frozen-lockfile && pnpm exec playwright install chromium && pnpm check && pnpm test:integration && pnpm build && pnpm test:package && pnpm eval:demo smoke",
+    "signoff": "bash scripts/signoff.sh",
     "clean": "tsx scripts/clean.ts",
     "package:cli": "turbo run package --filter=@noice-tech/demo-recorder",
     "demo-recorder": "pnpm --filter @noice-tech/demo-recorder exec tsx src/index.ts",
