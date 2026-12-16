@@ -22,7 +22,6 @@ const valid = {
   ],
 };
 
-/** The plan's problems, or "" when it parses. */
 function problemsWith(change: object): string {
   try {
     parsePlan({ ...valid, ...change });

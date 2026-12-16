@@ -14,13 +14,10 @@ export type RevealSurface = {
   wait(durationMs: number): Promise<void>;
 };
 
-/** Share of the viewport height kept clear above or below a target scrolled into view. */
 const REVEAL_MARGIN_RATIO = 0.15;
 const SETTLE_TOLERANCE_PX = 0.5;
-/** A scroll-to moves at most this share of the viewport at once, so viewers can follow. */
 const SEGMENT_RATIO = 0.8;
 const MAX_SEGMENTS = 40;
-/** Segments in a row that may fail to move a page that has not reached its end. */
 const MAX_STALLS = 3;
 
 /** The element a plan action moves the cursor to, if any. */
@@ -31,12 +28,6 @@ export function actionTarget(action: Action): Target | undefined {
   return "target" in action ? action.target : undefined;
 }
 
-/**
- * Vertical scroll that brings a target into view the way a presenter would:
- * nothing when it is already fully visible, otherwise the smallest scroll that
- * leaves a comfortable margin. A target taller than the comfortable area is
- * aligned to the top margin.
- */
 function revealDeltaY(bounds: Rect, viewport: Viewport, marginRatio = REVEAL_MARGIN_RATIO): number {
   const top = bounds.y;
   const bottom = bounds.y + bounds.height;
@@ -53,7 +44,6 @@ function revealDeltaY(bounds: Rect, viewport: Viewport, marginRatio = REVEAL_MAR
   return Math.round(top - margin);
 }
 
-/** The recording schema accepts interaction coordinates on [0, size] in both axes. */
 function centerInViewport(bounds: Rect, viewport: Viewport): boolean {
   const x = bounds.x + bounds.width / 2;
   const y = bounds.y + bounds.height / 2;
@@ -89,8 +79,6 @@ export async function revealTarget(
   let bounds: Rect | undefined = initial;
   if (deltaY !== 0) {
     await surface.scroll(0, deltaY);
-    // A target that never moves (for example, inside a nested scroll container)
-    // times out where it is and fails the viewport check below.
     bounds = await settleAfterChange({
       before: initial,
       read: () => surface.bounds(target),
@@ -114,7 +102,6 @@ export async function revealTarget(
   return bounds;
 }
 
-/** Whether the document cannot scroll any further in the direction of `deltaY`. */
 function reachedEnd(position: { y: number; maxY: number }, deltaY: number): boolean {
   return deltaY > 0 ? position.y >= position.maxY - 1 : position.y <= 0;
 }
@@ -152,15 +139,13 @@ export async function scrollToTarget(
       stalls = 0;
       continue;
     }
-    // Some pages ignore the wheel for a moment after loading (playstation.com,
-    // about a second), so only the document's end stops a scroll-to for good.
+    // EXTERNAL: some pages ignore the wheel for about a second after loading.
     const atEnd = reachedEnd(before, deltaY);
     if (!atEnd && stalls < MAX_STALLS) {
       stalls += 1;
       continue;
     }
 
-    // Scrolling stopped: a visible target is enough.
     const last = (await surface.present(target)) ? await surface.bounds(target) : undefined;
     if (last && centerInViewport(last, viewport)) {
       return;

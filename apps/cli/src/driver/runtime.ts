@@ -37,9 +37,7 @@ export async function runBrowserServer(options: BrowserServerOptions): Promise<v
   process.on("exit", () => {
     try {
       rmSync(userDataDirectory, { recursive: true, force: true });
-    } catch {
-      // Best effort on the way out.
-    }
+    } catch {}
   });
   let context: BrowserContext | undefined;
   let closing = false;
@@ -107,6 +105,5 @@ export async function runBrowserServer(options: BrowserServerOptions): Promise<v
     void shutdown().finally(() => process.exit(0));
   });
 
-  // Keep the process alive until the browser closes or a limit ends the session.
   await new Promise<void>(() => {});
 }

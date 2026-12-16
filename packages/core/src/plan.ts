@@ -72,7 +72,6 @@ const planActionVariants = [
       type: z.literal("scroll"),
       deltaY: z.number().finite().optional(),
       deltaX: z.number().finite().optional(),
-      /** Scroll until this target is near the top of the viewport. */
       to: targetSchema.optional(),
     })
     .refine(

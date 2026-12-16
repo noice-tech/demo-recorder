@@ -200,10 +200,6 @@ export function resolveCanvas(
   return resolved(width, height, options);
 }
 
-/* ------------------------------------------------------------------ */
-/* Anchors and presentation.json                                       */
-/* ------------------------------------------------------------------ */
-
 export const anchorSchema = z.union([
   z.strictObject({ anchor: z.enum(["start", "end"]) }),
   z.strictObject({ step: z.number().int().positive(), offsetMs: z.number().finite().optional() }),
@@ -300,10 +296,6 @@ export function canvasToOptions(canvas: PresentationCanvas | undefined): CanvasO
     background: canvasBackgroundToOptions(canvas.background),
   };
 }
-
-/* ------------------------------------------------------------------ */
-/* Render configuration                                               */
-/* ------------------------------------------------------------------ */
 
 export const ENTER_DURATION_MS = 350;
 export const EXIT_DURATION_MS = 450;

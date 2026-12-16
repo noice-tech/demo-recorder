@@ -37,7 +37,7 @@ export function watchNavigation(page: Page): NavigationLog {
     try {
       return request.isNavigationRequest() && request.frame() === page.mainFrame();
     } catch {
-      // Service worker requests have no frame.
+      // EXTERNAL: Playwright throws from frame() for service worker requests.
       return false;
     }
   };
@@ -91,7 +91,6 @@ export function watchNavigation(page: Page): NavigationLog {
     describe(expectingNavigation: boolean) {
       const requests = events.filter((event) => event.kind === "request");
       if (requests.length === 0) {
-        // A history API route change commits a new URL without a request.
         const changed = events.find((event) => event.kind === "committed");
         if (changed) {
           return `After the ${action} the page changed its URL to ${changed.url} at ${seconds(changed.at - since)} without loading a new page.`;
@@ -104,21 +103,24 @@ export function watchNavigation(page: Page): NavigationLog {
         const later = events.filter((event) => event.at >= request.at && event.url === request.url);
         const response = later.find((event) => event.kind === "response");
         const failed = later.find((event) => event.kind === "failed");
-        const outcome = failed
-          ? `failed (${failed.error})`
-          : response
-            ? `answered ${response.status}`
-            : "no response";
+        let outcome = "no response";
+        if (failed) {
+          outcome = `failed (${failed.error})`;
+        } else if (response) {
+          outcome = `answered ${response.status}`;
+        }
         parts.push(`${request.url} requested at ${seconds(request.at - since)}, ${outcome}`);
       }
       const last = requests.at(-1)!;
       const committed = events.find((event) => event.kind === "committed" && event.at >= last.at);
       const failed = events.some((event) => event.kind === "failed" && event.at >= last.at);
-      const verdict = committed
-        ? `The page arrived at ${committed.url} at ${seconds(committed.at - since)}.`
-        : failed
-          ? "The navigation failed."
-          : "The navigation never finished; the site may be slow or blocking automated browsers.";
+      let verdict =
+        "The navigation never finished; the site may be slow or blocking automated browsers.";
+      if (committed) {
+        verdict = `The page arrived at ${committed.url} at ${seconds(committed.at - since)}.`;
+      } else if (failed) {
+        verdict = "The navigation failed.";
+      }
       return `Navigation after the ${action}: ${parts.join("; ")}. ${verdict}`;
     },
   };

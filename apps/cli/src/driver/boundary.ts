@@ -19,9 +19,7 @@ function originOf(value: string): string | undefined {
   }
 }
 
-// No new windows, but same-tab opens still navigate (playstation.com uses
-// window.open(url, "_self")); the route handler still guards where they go.
-// The console message reaches the boundary from whichever command is connected.
+// EXTERNAL: some sites navigate with window.open(url, "_self"), so same-tab opens go through.
 const WINDOW_OPEN_GUARD = `window.open = function (url, target) {
   if (url && ["_self", "_parent", "_top"].includes(String(target))) {
     try { window.location.assign(String(url)); } catch (error) {}
@@ -35,7 +33,7 @@ function isTopLevel(request: Request): boolean {
   try {
     return request.frame().parentFrame() === null;
   } catch {
-    // Service worker requests have no frame.
+    // EXTERNAL: Playwright throws from frame() for service worker requests.
     return false;
   }
 }
@@ -69,7 +67,6 @@ export async function enableBoundary(
       void route.abort("blockedbyclient").catch(() => undefined);
       return;
     }
-    // Embedded frames (videos, maps, payment widgets) may load from anywhere.
     const origin = originOf(url);
     if (origin && !allowed.has(origin) && isTopLevel(request)) {
       blocked.push(`off-origin navigation ${url}; add ${origin} to allowedOrigins to allow it`);

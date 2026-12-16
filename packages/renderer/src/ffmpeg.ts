@@ -20,10 +20,6 @@ import { generateBackgroundRaster, productDemoGeometry } from "./frames.js";
 import { buildProductDemoFilterGraph } from "./graph.js";
 import { generateKeyboardOverlayScript, generateTimedOverlayScript } from "./overlays.js";
 
-// ---------------------------------------------------------------------------
-// Public render types
-// ---------------------------------------------------------------------------
-
 export type ProductDemoRenderInput = {
   sourcePath: string;
   recording: Recording;
@@ -47,10 +43,6 @@ export type RenderProductDemoResult = {
   frameCount: number;
   durationMs: number;
 };
-
-// ---------------------------------------------------------------------------
-// Process spawning
-// ---------------------------------------------------------------------------
 
 export type RunProcessOptions = {
   cwd?: string;
@@ -118,10 +110,6 @@ export async function runProcess(
     });
   });
 }
-
-// ---------------------------------------------------------------------------
-// Probing
-// ---------------------------------------------------------------------------
 
 const streamSchema = z.object({
   codec_type: z.string().optional(),
@@ -202,10 +190,6 @@ export async function probeVideo(
   );
   return parseFfprobeOutput(JSON.parse(result.stdout) as unknown, path);
 }
-
-// ---------------------------------------------------------------------------
-// Capabilities
-// ---------------------------------------------------------------------------
 
 const REQUIRED_FILTERS = [
   "alphaextract",
@@ -340,10 +324,6 @@ export const ffmpegCapabilityRequirements = {
   h264Encoders: H264_ENCODERS,
 };
 
-// ---------------------------------------------------------------------------
-// Progress parsing
-// ---------------------------------------------------------------------------
-
 export type FfmpegProgress = {
   outTimeMs: number;
   progress?: string;
@@ -377,10 +357,6 @@ export function createProgressParser(onProgress: (value: FfmpegProgress) => void
     }
   };
 }
-
-// ---------------------------------------------------------------------------
-// Render orchestration
-// ---------------------------------------------------------------------------
 
 const DEFAULT_ASSETS = fileURLToPath(new URL("../assets/", import.meta.url));
 const ASSET_FILES = ["browser-underlay.png", "content-mask.png", "browser-overlay.png"] as const;
@@ -452,7 +428,7 @@ export async function renderProductDemo(
   const temporaryDirectory = await mkdtemp(join(tmpdir(), "demo-recorder-renderer-"));
   let pendingDirectory: string | undefined;
   try {
-    // Same filesystem as the destination: publication is atomic, and cleanup never owns it.
+    // EXTERNAL: rename() is atomic only within one filesystem, so stage beside the output.
     pendingDirectory = await mkdtemp(join(dirname(outputPath), ".demo-recorder-render-"));
     const pendingOutput = join(pendingDirectory, "video.mp4");
     const graph = buildProductDemoFilterGraph(input);

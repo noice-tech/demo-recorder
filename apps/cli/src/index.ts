@@ -203,7 +203,6 @@ async function runBrowserServerCommand(rest: string[]): Promise<unknown> {
   return undefined;
 }
 
-/** An error and its causes, skipping a cause whose message the previous one includes. */
 function errorMessages(error: unknown): string[] {
   if (!(error instanceof Error)) {
     return [String(error)];
@@ -223,7 +222,6 @@ function errorMessages(error: unknown): string[] {
 function reportError(error: unknown, json: boolean): void {
   const [message = "", ...causes] = errorMessages(error);
   if (json) {
-    // Agents parse stdout, so failures go there too.
     const report = { ok: false, error: message, ...(causes.length > 0 ? { causes } : {}) };
     process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
   } else {
@@ -256,7 +254,6 @@ async function dispatch(command: string | undefined, rest: string[]): Promise<un
   }
 }
 
-/** The value of `--project`, which every run command accepts (default `.`). */
 function projectArgument(rest: string[]): string {
   const index = rest.indexOf("--project");
   const value = index === -1 ? undefined : rest[index + 1];
@@ -267,10 +264,6 @@ function projectArgument(rest: string[]): string {
   return inline ? inline.slice("--project=".length) : ".";
 }
 
-/**
- * Runs a command; run commands also append their timing to the project's run
- * log. Logging never fails the command.
- */
 async function runLogged(command: string | undefined, rest: string[]): Promise<unknown> {
   const label = ["explore", "plan", "auth"].includes(command ?? "")
     ? `${command} ${rest[0] ?? ""}`
@@ -289,16 +282,14 @@ async function runLogged(command: string | undefined, rest: string[]): Promise<u
     durationMs: Date.now() - startedAt.getTime(),
     ok,
   });
-  // A signal (Ctrl-C, or a harness timeout) ends the process before `finally` runs.
+  // EXTERNAL: Node exits on a signal without running `finally`, so log the interruption here.
   const onSignal = (signal: NodeJS.Signals): void => {
     try {
       appendFileSync(
         runLogPath(project),
         `${JSON.stringify({ ...entry(false), interrupted: true })}\n`,
       );
-    } catch {
-      // Logging never fails the command.
-    }
+    } catch {}
     process.exit(signal === "SIGINT" ? 130 : 143);
   };
   process.once("SIGINT", onSignal);
@@ -356,7 +347,7 @@ function isMainModule(): boolean {
 if (isMainModule()) {
   runCli(process.argv.slice(2))
     .then(() => {
-      // A connected Playwright client keeps the event loop alive; exit once output drains.
+      // EXTERNAL: a connected Playwright client keeps the event loop alive; exit once stdout drains.
       process.stdout.write("", () => process.exit(0));
       setTimeout(() => process.exit(0), 1_000);
     })

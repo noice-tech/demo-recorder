@@ -2,17 +2,12 @@ import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 
-/**
- * One finished CLI command. `DIR/run-log.jsonl` keeps one per line, so a run can
- * be reconstructed without any command holding state for another.
- */
 const runLogEntrySchema = z.object({
   runId: z.string(),
   command: z.string(),
   startedAt: z.string(),
   durationMs: z.number(),
   ok: z.boolean(),
-  /** Stopped by a signal (Ctrl-C, or a harness timeout), so neither a success nor a failure. */
   interrupted: z.literal(true).optional(),
 });
 export type RunLogEntry = z.infer<typeof runLogEntrySchema>;
@@ -40,7 +35,6 @@ export async function readRunLog(project: string): Promise<RunLogEntry[]> {
     .split("\n")
     .filter((line) => line.trim())
     .flatMap((line) => {
-      // Timing is metadata: a damaged line must not fail a command that already did its work.
       try {
         const entry = runLogEntrySchema.safeParse(JSON.parse(line));
         return entry.success ? [entry.data] : [];

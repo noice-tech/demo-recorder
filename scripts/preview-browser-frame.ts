@@ -1,6 +1,3 @@
-// Render a PNG through the production filter graph, including fonts, shadow,
-// corner mask, browser chrome, and cursor. No browser capture or video output.
-// pnpm exec tsx scripts/preview-browser-frame.ts SOURCE.png [OUTPUT_DIRECTORY]
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { resolve, join } from "node:path";

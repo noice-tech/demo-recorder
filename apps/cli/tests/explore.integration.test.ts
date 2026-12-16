@@ -59,10 +59,8 @@ afterAll(async () => {
 describe("explore", () => {
   it("acts on snapshot refs across commands and returns durable plan targets", async () => {
     const { project, observation: first } = await startSession();
-    // The outline reaches into shadow DOM and iframes.
     expect(first.outline).toContain('button "Open shadow preview"');
     expect(first.outline).toContain('button "Preview action"');
-    // It leaves page text to the full snapshot file.
     const copy = "Plan, review, and ship your next product update";
     expect(first.outline).not.toContain(copy);
     expect(await readFile(join(project, first.snapshotFile), "utf8")).toContain(copy);
@@ -73,7 +71,6 @@ describe("explore", () => {
       ref: refOf(first.outline, 'tab "Activity"'),
     });
     expect(tab).toMatchObject({ recordable: true, target: { role: "tab", name: "Activity" } });
-    // A ref the previous action introduced still resolves in the next command.
     const heading = await act(project, {
       type: "click",
       observationId: tab.observation.id,
@@ -84,7 +81,6 @@ describe("explore", () => {
       target: { role: "heading", name: "Recent activity" },
     });
 
-    // The same control in two named sections is narrowed to its section.
     const [, proPlan] = refsOf(heading.observation.outline, 'button "Choose plan"');
     const plan = await act(project, {
       type: "click",
@@ -96,7 +92,6 @@ describe("explore", () => {
       target: { role: "button", name: "Choose plan", within: { role: "region", name: "Pro plan" } },
     });
 
-    // Identical controls with no named container cannot be told apart in a plan.
     const [, duplicate] = refsOf(plan.observation.outline, 'button "Open details"');
     const details = await act(project, {
       type: "click",
@@ -198,7 +193,7 @@ describe("explore", () => {
       ref: refOf(observation.outline, 'button "Start trial"'),
     }).catch((error: unknown) => error);
 
-    // Playwright's default would retry for 30 s.
+    // EXTERNAL: Playwright's default action timeout is 30 s.
     expect(Date.now() - startedAt).toBeLessThan(20_000);
     expect(failure).toBeInstanceOf(CliError);
     const report = JSON.parse((failure as CliError).stdout) as { ok: boolean; error: string };

@@ -92,7 +92,6 @@ export async function connectSession(
     viewport: file.viewport,
     target: file.browser.target,
     ...(file.page ? { pageId: file.page } : {}),
-    // Guard every command of a launched session the way rehearsal and recording are.
     ...(file.browser.mode === "launched" ? { allowedOrigins: file.allowedOrigins } : {}),
   });
   return { driver, session };

@@ -1,4 +1,4 @@
-// Adapted from the anti-slop Oxlint plugin by Dillon Mulroy, MIT License (see THIRD_PARTY_NOTICES.md).
+// Copyright 2026 Dillon Mulroy, MIT License. Adapted for this repository; see THIRD_PARTY_NOTICES.md.
 import { defineRule, eslintCompatPlugin } from "@oxlint/plugins";
 
 import type { ESTree, Scope, SourceCode, Variable } from "@oxlint/plugins";
@@ -113,7 +113,6 @@ const requireSafetyCommentForTypeAssertion = defineRule({
   },
   createOnce(context) {
     const check = (node: TypeAssertion) => {
-      // Widening to unknown cannot be wrong, so `JSON.parse(text) as unknown` needs no justification.
       if (isConstAssertion(node) || node.typeAnnotation.type === "TSUnknownKeyword") {
         return;
       }
@@ -146,7 +145,6 @@ function resolveVariable(
   return null;
 }
 
-/** What an identifier was imported as, `*` for a namespace; undefined when it has no binding at all. */
 function importOf(
   sourceCode: SourceCode,
   identifier: ESTree.IdentifierReference,
@@ -180,7 +178,6 @@ function memberName(member: ESTree.MemberExpression): string | null {
   return property.type === "Literal" && typeof property.value === "string" ? property.value : null;
 }
 
-/** `vi` or `jest`, as a global, a named import, or a member of a namespace import. */
 function isTestFramework(sourceCode: SourceCode, expression: ESTree.Expression): boolean {
   if (expression.type === "Identifier") {
     const imported = importOf(sourceCode, expression);

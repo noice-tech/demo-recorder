@@ -70,7 +70,6 @@ export async function checkVideo(
 
 type VideoPage = Extract<EvalCase, { expected: "video" }>["page"];
 
-/** What each page's fixture probe must report during the capture, in this order. */
 const stories: Record<VideoPage, { signals: [Signal["kind"], string][]; scroll: boolean }> = {
   "long.html": {
     signals: [
@@ -116,7 +115,6 @@ export function captureProblems(input: {
             signal.at <= capture.finishedAt,
         )
       : [];
-  // The probe sends one signal at a time, so the log holds them in the order the page saw them.
   let reached = 0;
   for (const signal of during) {
     if (
@@ -186,7 +184,6 @@ type Candidate = {
   events: string;
   captureId?: string;
   createdAt: number;
-  /** Clip length from ffprobe. */
   seconds?: number;
   problems: string[];
   review?: Review;
@@ -290,11 +287,6 @@ function verdict(input: {
 const toolTime = (commands: Command[]) =>
   commands.reduce((sum, command) => sum + command.finishedAt - command.startedAt, 0);
 
-/**
- * Agent timing on the wrapper clock, which starts at the first Demo Recorder command and so
- * misses everything before it, such as reading the brief or drafting a plan without exploring.
- * Host dispatch and response times close that gap only when the host itself recorded them.
- */
 function interval(start: number | undefined, end: number | undefined) {
   return start === undefined || end === undefined ? null : end - start;
 }
@@ -312,7 +304,6 @@ export function timing(input: {
   const end = commands.at(-1)?.finishedAt ?? clock;
   const agentMs = end - clock;
   const toolMs = toolTime(commands);
-  // Commands run one at a time, so the ones logged before the capture finished before it.
   const preCaptureToolMs = capture ? toolTime(commands.slice(0, commands.indexOf(capture))) : null;
   const preCaptureMs = capture ? capture.startedAt - clock : null;
   const { dispatchedAt, respondedAt } = completion;
@@ -338,7 +329,6 @@ export function timing(input: {
   };
 }
 
-/** The first take's capture and render split from the CLI's own run summary, and its length. */
 async function firstTake(project: string, first: Candidate | undefined) {
   const run = first
     ? await readJson(join(project, `candidates/${first.id}/run.json`), runSchema).catch(
@@ -374,7 +364,6 @@ export async function gradeTrial(input: {
     tools,
   );
   const stopReview = reviews.filter((review) => review.target === "stop").at(-1);
-  // Agent time runs from its first command to its last, excluding the manual handoff.
   const clock = commands[0]?.startedAt ?? trial.startedAt;
   const end = commands.at(-1)?.finishedAt ?? clock;
   const problems = trial.case.expected === "stop" ? stopProblems(commands, signals, hasOutput) : [];

@@ -31,7 +31,6 @@ export class CliError extends Error {
   }
 }
 
-/** With `--json`, a failure is reported on stdout instead of stderr. */
 function reportedError(stdout: string): string | undefined {
   try {
     const report = JSON.parse(stdout) as { ok?: boolean; error?: string; causes?: string[] };
@@ -74,7 +73,6 @@ export async function act<Result>(project: string, action: object): Promise<Resu
 export async function serveFixture(): Promise<{ baseUrl: string; close: () => Promise<void> }> {
   const server = createServer((request, response) => {
     const path = new URL(request.url ?? "/", "http://localhost").pathname;
-    // Never answer, like a stalled site.
     if (path.startsWith("/stall/")) {
       return;
     }

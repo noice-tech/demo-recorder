@@ -61,14 +61,12 @@ export async function runRecord(args: ParsedArguments): Promise<unknown> {
     stringOption(args, "plan") ?? args.positionals[0] ?? join(project, "plan.json"),
   );
   const plan = parsePlan(await readJson(planPath));
-  // Styling edits keep the rehearsal valid, so check them again before capture.
   await requirePresentationFits(project, plan);
 
   if (!booleanOption(args, "skip-rehearsal")) {
     await requireRehearsal(project, planPath, plan);
   }
 
-  // Capture time includes launching the browser for the recording.
   const captureStart = performance.now();
   const driver = selectDriver(stringOption(args, "driver") ?? "playwright");
   const storageStatePath = stringOption(args, "storage-state");

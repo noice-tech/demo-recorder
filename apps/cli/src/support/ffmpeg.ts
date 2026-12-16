@@ -19,7 +19,6 @@ function isRendererAssetsDirectory(path: string): boolean {
 export function findFfmpegAssets(): string | undefined {
   return [
     ...(process.env.DEMO_RECORDER_FFMPEG_ASSETS ? [process.env.DEMO_RECORDER_FFMPEG_ASSETS] : []),
-    // Bundled dist/cli.js and source src/support/ffmpeg.ts have different depths.
     fileURLToPath(new URL("../assets/ffmpeg", import.meta.url)),
     join(packageRoot, "assets/ffmpeg"),
     join(repositoryRoot, "packages/renderer/assets"),
