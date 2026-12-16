@@ -56,7 +56,7 @@ Exploration actions use `observationId` plus `ref`:
 | `scroll`   | `deltaY`, optional `deltaX`             |
 | `hold`     | `durationMs`                            |
 
-`click`, `fill`, `select`, and `press` with a `ref` must resolve to exactly one visible element. Waiting and assertions are not exploration actions. An action that cannot happen fails within 5 seconds and says why, for example `covered by <div id="consent-banner">`; dismiss what covers the control, reveal it, or choose another one. Failures are printed as `{ "ok": false, "error": "..." }` on stdout when `--json` is passed.
+`click`, `fill`, `select`, and `press` with a `ref` must resolve to exactly one visible element. Waiting and assertions are not exploration actions. An action that cannot happen fails within 5 seconds and says why, for example `covered by <div id="consent-banner">`; if the user asked to keep the blocker, stop and explain. Otherwise, reveal the control or dismiss the overlay only when authorized and safe. Failures are printed as `{ "ok": false, "error": "..." }` on stdout when `--json` is passed.
 
 Before performing an action, the tool derives the element's durable `target` recipe (role plus exact accessible name, narrowed by `within` to the nearest named container when the control is repeated) and reports `recordable: true | false`. A target that is still ambiguous marks the step `recordable: false`. If the page changed since the observation, for example through a timer, `act` refuses the stale ref and asks for `explore observe`. The action still runs so exploration is not blocked, but a non-recordable step cannot go into a plan; find a unique identifier or choose a different path. The result also reports the classified `risk` and the policy `reason`.
 
