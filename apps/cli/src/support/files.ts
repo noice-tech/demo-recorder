@@ -11,8 +11,9 @@ export async function readJson(path: string): Promise<unknown> {
   }
   try {
     return JSON.parse(source) as unknown;
-  } catch (error) {
-    throw new Error(`Invalid JSON at ${path}`, { cause: error });
+  } catch {
+    // Parser messages can quote private input from a plan or saved session.
+    throw new Error(`Invalid JSON at ${path}`);
   }
 }
 

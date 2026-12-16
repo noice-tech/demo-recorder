@@ -2,7 +2,7 @@ import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { cli, serveFixture } from "./support/cli.js";
+import { cli, CliError, serveFixture } from "./support/cli.js";
 
 let fixture: Awaited<ReturnType<typeof serveFixture>>;
 const projects: string[] = [];
@@ -75,6 +75,70 @@ describe("plan rehearse and record", () => {
     await zoomOn(project, 2);
     await expect(cli("record", "--project", project)).rejects.toThrow(holdProblem);
     expect(await exists(join(project, "recording"))).toBe(false);
+  }, 60_000);
+
+  it("reject fields the runner would ignore before any browser starts, naming each one", async () => {
+    const project = await projectWith([
+      { type: "hold", durationMs: 100, expect: { visble: { role: "heading", name: "Checkout" } } },
+      { type: "click", target: { selector: "button.more", role: "button", name: "Finish" } },
+    ]);
+
+    const failure = await cli("plan", "rehearse", "--project", project, "--json").catch(
+      (error: unknown) => error,
+    );
+    expect(failure).toBeInstanceOf(CliError);
+    const report = JSON.parse((failure as CliError).stdout) as { ok: boolean; error: string };
+    expect(report.ok).toBe(false);
+    expect(report.error).toContain("steps[1].expect");
+    expect(report.error).toContain("steps[2].target");
+    expect(await exists(join(project, "rehearsal-report.json"))).toBe(false);
+
+    // Record checks the plan before it looks for an approving rehearsal.
+    await expect(cli("record", "--project", project)).rejects.toThrow("steps[1].expect");
+
+    await writeFile(join(project, "plan.json"), "not-secret-data");
+    const malformed = await cli("plan", "rehearse", "--project", project, "--json").catch(
+      (error: CliError) => error.stdout,
+    );
+    expect(malformed).toContain("Invalid JSON");
+    expect(malformed).not.toContain("secret-data");
+  }, 30_000);
+
+  it("find a link by its landmark and a heading by its level, and refuse ambiguous scopes", async () => {
+    // The footer repeats the banner's link, and the page repeats the heading at level 2.
+    const project = await projectWith([
+      { type: "scroll", to: { role: "link", name: "Plans", within: { role: "banner" } } },
+      { type: "scroll", to: { role: "heading", name: "Specs", level: 3 } },
+      // Preserve named scopes when the combined locator identifies just one link.
+      {
+        type: "scroll",
+        to: { role: "link", name: "Terms", within: { role: "navigation", name: "Site" } },
+      },
+    ]);
+    await cli("plan", "rehearse", "--project", project);
+
+    const failure = async (step: object) =>
+      cli("plan", "rehearse", "--project", await projectWith([step])).then(
+        () => "",
+        (error: Error) => error.message,
+      );
+    const [wrongLevel, anyNavigation, nameless] = await Promise.all([
+      failure({
+        type: "hold",
+        durationMs: 100,
+        expect: { visible: { role: "heading", name: "Specs", level: 4 }, timeoutMs: 500 },
+      }),
+      // Only the footer's navigation holds Terms, but a scope must be one container.
+      failure({
+        type: "scroll",
+        to: { role: "link", name: "Terms", within: { role: "navigation" } },
+      }),
+      // A list item takes no name from its text.
+      failure({ type: "click", target: { role: "listitem", name: "Free returns" } }),
+    ]);
+    expect(wrongLevel).toContain('no heading "Specs" [level=4]');
+    expect(anyNavigation).toContain("navigation matches 2");
+    expect(nameless).toContain('{"name":"Free returns"}');
   }, 60_000);
 
   it("explains a navigation the site never finishes", async () => {

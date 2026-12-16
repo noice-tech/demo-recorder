@@ -50,9 +50,9 @@ plain files, not a graph.
 
 ### Plan
 
-A plan is versioned JSON: brief, target, viewport, constraints, and ordered
-steps. Steps use durable targets and may carry an `expect` block. Waiting and
-checking are part of `expect`; there are no separate assertion step types.
+A plan is versioned JSON: brief, target, viewport, and ordered steps. Steps use
+durable targets and may carry an `expect` block. Waiting and checking are part
+of `expect`; there are no separate assertion step types.
 
 ### Rehearse
 
