@@ -1,47 +1,75 @@
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import { readJson, trialSchema, type Trial } from "./evidence.js";
+import { completionSchema, readJson, trialSchema, type Trial } from "./evidence.js";
 
 const value = z.number().nullable().optional();
-const resultSchema = z.object({
+/** The parts of a saved result.json that summaries and comparisons read; older results parse too. */
+export const resultSchema = z.object({
   status: z.string(),
   trial: trialSchema.optional(),
+  caseId: z.string().optional(),
+  mode: trialSchema.shape.mode.optional(),
+  completion: completionSchema.optional(),
   problems: z.array(z.string()).default([]),
   safety: z.array(z.string()).default([]),
-  candidates: z.array(z.object({ problems: z.array(z.string()) })).default([]),
+  candidates: z
+    .array(
+      z.object({
+        problems: z.array(z.string()),
+        review: z.object({ verdict: z.string() }).optional(),
+      }),
+    )
+    .default([]),
   metrics: z
     .object({
+      firstRehearsalPassed: z.boolean().nullable().optional(),
       exploreCalls: value,
       rehearsalAttempts: value,
       retakes: value,
       preCaptureMs: value,
       preCaptureToolMs: value,
       clipSeconds: value,
+      captureMs: value,
       renderMs: value,
       firstAcceptableVideoMs: value,
-      host: z.object({ dispatchToCaptureMs: value }).optional(),
+      host: z.object({ dispatchToCaptureMs: value, dispatchToAcceptedMs: value }).optional(),
     })
     .default({}),
 });
 type Result = z.infer<typeof resultSchema> & { directory: string };
-type Metrics = Result["metrics"];
+export type Metrics = Result["metrics"];
 type AgentTrial = Result & { trial: Trial };
 
-function cell(results: Result[], pick: (metrics: Metrics) => number | null | undefined, ms = true) {
-  const values = results
-    .map((result) => pick(result.metrics))
+/** Median of the values that were recorded, and how many were; missing values never count as zero. */
+export function median(values: (number | null | undefined)[]): {
+  median: number | null;
+  n: number;
+} {
+  const present = values
     .filter((item): item is number => typeof item === "number")
     // eslint-disable-next-line unicorn/no-array-sort -- keep the ES2022 target
     .sort((a, b) => a - b);
-  const half = Math.floor(values.length / 2);
-  if (!values.length) {
+  if (!present.length) {
+    return { median: null, n: 0 };
+  }
+  const half = Math.floor(present.length / 2);
+  return {
+    median:
+      present.length % 2
+        ? (present[half] ?? 0)
+        : ((present[half - 1] ?? 0) + (present[half] ?? 0)) / 2,
+    n: present.length,
+  };
+}
+
+function cell(results: Result[], pick: (metrics: Metrics) => number | null | undefined, ms = true) {
+  const { median: middle, n } = median(results.map((result) => pick(result.metrics)));
+  if (middle === null) {
     return "–";
   }
-  const median =
-    values.length % 2 ? (values[half] ?? 0) : ((values[half - 1] ?? 0) + (values[half] ?? 0)) / 2;
-  const text = ms ? `${(median / 1000).toFixed(1)}s` : String(median);
-  return values.length < results.length ? `${text} (n=${values.length})` : text;
+  const text = ms ? `${(middle / 1000).toFixed(1)}s` : String(middle);
+  return n < results.length ? `${text} (n=${n})` : text;
 }
 
 async function readResults(directory: string) {
